@@ -1,8 +1,8 @@
 {
   "meta": {
     "id": "effluent-scenarios",
-    "version": "2.7.1",
-    "date": "2026-11-01",
+    "version": "2.8.0",
+    "date": "2026-11-28",
     "author": { "name": "José Ramón Sendón del Río", "role": "Data compilation, PHITS external coefficients and verification" },
     "title": "Liquid effluent to sewer — NUREG/CR-5814 Scenarios No. 1 (sewer inspector) and No. 2 (STP sludge process operator)",
     "description": "Screening doses to two workers who are members of the public with respect to the licensee: (1) a sewer system inspector exposed to the facility's wastewater in the interceptor — external irradiation from wastewater (water slab; receptor 1 m above its surface) plus aerosol inhalation; (2) a sewage-treatment-plant (EDAR) operator of sludge dewatering equipment — external exposure to dewatered sludge plus inhalation of resuspended dry sludge. Scenario 1 adapts NUREG/CR-5814 §5.2.1; Scenario 2 adapts NUREG/CR-5814 §5.2.2. Screening philosophy of IAEA SRS-19 §4.9 and §6.6.",
@@ -122,11 +122,11 @@
       },
       "wet_sludge_t_per_y": {
         "label": "Wet (dewatered) sludge production",
-        "hint": "Annual mass of dewatered sludge produced by the plant. Site-specific; the default has not been verified.",
+        "hint": "Annual mass of dewatered sludge produced by the plant. Site-specific; the default is an order-of-magnitude example.",
         "value": 5090,
         "unit": "t/y",
         "min": 0,
-        "source": "Site-specific: PRTR-España (prtr-es.miteco.gob.es), waste code LER 19 08 05. The 5090 t/y default is an illustrative value; it has NOT been verified against a PRTR declaration (year, waste and mass basis).",
+        "source": "Site-specific: PRTR-España (prtr-es.miteco.gob.es), waste code LER 19 08 05. The 5090 t/y default is of the order of a 2024 PRTR declaration of a Spanish urban STP; that figure is a waste TRANSFER, not necessarily the plant's total annual production, and PRTR does not state its mass basis (wet basis inferred). Replace it with the plant's own value.",
         "positive": true
       },
       "solids_fraction": {
@@ -141,7 +141,7 @@
       },
       "wet_density_kg_m3": {
         "label": "Wet sludge density",
-        "hint": "Density of the dewatered sludge; converts Bq/kg to Bq/m³ for the external pathway.",
+        "hint": "Density of the dewatered sludge; converts Bq/kg to Bq/m³ for the external pathway. The PHITS coefficients were calculated for sludge of 1200 kg/m³: another density changes only this conversion, not the coefficient (self-absorption is not recalculated).",
         "value": 1200,
         "unit": "kg/m³",
         "min": 0,
@@ -238,7 +238,7 @@
   },
   "scenario1_geometry": {
     "label": "Water slab 600 × 200 × 50 cm (6 m³), receptor 1 m above the centre of its surface",
-    "note": "NUREG/CR-5814 §5.2.1 and Table A.20. The coefficients are photon-only: bremsstrahlung from beta and positron emission is not included and has not been bounded for this geometry (the CSDA range in air of a 0.5 MeV electron exceeds the 1 m distance). The limitation is more severe for F-18 and I-131 than for Lu-177, and least for Tc-99m."
+    "note": "NUREG/CR-5814 §5.2.1 and Table A.20. The coefficients are photon-only, hence lower bounds: the bremsstrahlung produced in the water is omitted. The PHITS report bounds that omission as a one-sided bias of known sign, declared apart from the Monte Carlo uncertainty and not applied as a correction: +0 to +0.55 % (Lu-177), +0.08 % (I-131), +0.04 % (F-18), +0.02 % (Lu-177m), +0.01 % (Tc-99m). The direct dose of the electrons that reach the receptor is a different contribution, bounded only roughly and not resolved (upper bounds +1.01 %, +0.41 %, +0.29 %, +0.01 % and 0 %, in the same order)."
   },
   "nuclides": [
     {
@@ -253,9 +253,9 @@
           "source": "PHITS 3.33 calculation by José Ramón Sendón del Río: 'Escenario 1 del NUREG/CR-5814 · Lu-177, Lu-177m, Tc-99m, I-131 y F-18', 2026-08-20, Table 7. Effective dose rate per unit activity concentration, ROT geometry, ICRP 116 (with ICRP 129 corrigenda); photon transport only. Uncertainty: relative Monte Carlo standard uncertainty (coverage factor 1).",
           "report_file": {
             "file": "informe_esc1_5nuc.md",
-            "sha256": "417eb31f2d6fe19dd3534355b5b6fbe6b40a56d7e932cc777924459dcdb83591",
+            "sha256": "ddb2be7472469f7126bec1d4ef03bee785f560aa909299aa8a42398641eac3be",
             "pdf": "Informe_PHITS_escenario_1_5_radionucleidos.pdf",
-            "pdf_sha256": "cf321822ec79174573523ecdb3beae2fea29fcf9941531ed83da0b25c6298c62"
+            "pdf_sha256": "cdbe22f5386d184f0d911ed27aa619decb2e3df30d1088ad95fe732dbfed7d02"
           }
         },
         "s2": {
@@ -309,9 +309,9 @@
           "source": "PHITS 3.33 calculation by José Ramón Sendón del Río: 'Escenario 1 del NUREG/CR-5814 · Lu-177, Lu-177m, Tc-99m, I-131 y F-18', 2026-08-20, Table 7. Effective dose rate per unit activity concentration, ROT geometry, ICRP 116 (with ICRP 129 corrigenda); photon transport only. Uncertainty: relative Monte Carlo standard uncertainty (coverage factor 1).",
           "report_file": {
             "file": "informe_esc1_5nuc.md",
-            "sha256": "417eb31f2d6fe19dd3534355b5b6fbe6b40a56d7e932cc777924459dcdb83591",
+            "sha256": "ddb2be7472469f7126bec1d4ef03bee785f560aa909299aa8a42398641eac3be",
             "pdf": "Informe_PHITS_escenario_1_5_radionucleidos.pdf",
-            "pdf_sha256": "cf321822ec79174573523ecdb3beae2fea29fcf9941531ed83da0b25c6298c62"
+            "pdf_sha256": "cdbe22f5386d184f0d911ed27aa619decb2e3df30d1088ad95fe732dbfed7d02"
           }
         },
         "s2": {
@@ -389,9 +389,9 @@
           "source": "PHITS 3.33 calculation by José Ramón Sendón del Río: 'Escenario 1 del NUREG/CR-5814 · Lu-177, Lu-177m, Tc-99m, I-131 y F-18', 2026-08-20, Table 7. Effective dose rate per unit activity concentration, ROT geometry, ICRP 116 (with ICRP 129 corrigenda); photon transport only. Uncertainty: relative Monte Carlo standard uncertainty (coverage factor 1).",
           "report_file": {
             "file": "informe_esc1_5nuc.md",
-            "sha256": "417eb31f2d6fe19dd3534355b5b6fbe6b40a56d7e932cc777924459dcdb83591",
+            "sha256": "ddb2be7472469f7126bec1d4ef03bee785f560aa909299aa8a42398641eac3be",
             "pdf": "Informe_PHITS_escenario_1_5_radionucleidos.pdf",
-            "pdf_sha256": "cf321822ec79174573523ecdb3beae2fea29fcf9941531ed83da0b25c6298c62"
+            "pdf_sha256": "cdbe22f5386d184f0d911ed27aa619decb2e3df30d1088ad95fe732dbfed7d02"
           }
         },
         "s2": {
@@ -447,9 +447,9 @@
           "source": "PHITS 3.33 calculation by José Ramón Sendón del Río: 'Escenario 1 del NUREG/CR-5814 · Lu-177, Lu-177m, Tc-99m, I-131 y F-18', 2026-08-20, Table 7. Effective dose rate per unit activity concentration, ROT geometry, ICRP 116 (with ICRP 129 corrigenda); photon transport only. Uncertainty: relative Monte Carlo standard uncertainty (coverage factor 1).",
           "report_file": {
             "file": "informe_esc1_5nuc.md",
-            "sha256": "417eb31f2d6fe19dd3534355b5b6fbe6b40a56d7e932cc777924459dcdb83591",
+            "sha256": "ddb2be7472469f7126bec1d4ef03bee785f560aa909299aa8a42398641eac3be",
             "pdf": "Informe_PHITS_escenario_1_5_radionucleidos.pdf",
-            "pdf_sha256": "cf321822ec79174573523ecdb3beae2fea29fcf9941531ed83da0b25c6298c62"
+            "pdf_sha256": "cdbe22f5386d184f0d911ed27aa619decb2e3df30d1088ad95fe732dbfed7d02"
           }
         },
         "s2": {
@@ -508,9 +508,9 @@
           "source": "PHITS 3.33 calculation by José Ramón Sendón del Río: 'Escenario 1 del NUREG/CR-5814 · Lu-177, Lu-177m, Tc-99m, I-131 y F-18', 2026-08-20, Table 7. Effective dose rate per unit activity concentration, ROT geometry, ICRP 116 (with ICRP 129 corrigenda); photon transport only. Uncertainty: relative Monte Carlo standard uncertainty (coverage factor 1).",
           "report_file": {
             "file": "informe_esc1_5nuc.md",
-            "sha256": "417eb31f2d6fe19dd3534355b5b6fbe6b40a56d7e932cc777924459dcdb83591",
+            "sha256": "ddb2be7472469f7126bec1d4ef03bee785f560aa909299aa8a42398641eac3be",
             "pdf": "Informe_PHITS_escenario_1_5_radionucleidos.pdf",
-            "pdf_sha256": "cf321822ec79174573523ecdb3beae2fea29fcf9941531ed83da0b25c6298c62"
+            "pdf_sha256": "cdbe22f5386d184f0d911ed27aa619decb2e3df30d1088ad95fe732dbfed7d02"
           }
         },
         "s2": null

@@ -337,7 +337,7 @@
         </table>
         </div>
       </details>
-      <div class="form-hint">Energies to 0.1 keV, as stored in the ICRP 107 index. Type — G: gamma; X: X-ray; AQ: annihilation photons. Yield: photons emitted per 100 decays${showFrom ? ' of the parent (progeny lines scaled by their equilibrium activity per parent decay)' : ''}.</div>`;
+      <div class="form-hint">Energies shown to 0.1 keV; the ICRP 107 index and the calculations keep 0.0001 keV. Type — G: gamma; X: X-ray; AQ: annihilation photons. Yield: photons emitted per 100 decays${showFrom ? ' of the parent (progeny lines scaled by their equilibrium activity per parent decay)' : ''}.</div>`;
     spectrumState = { photons, chain: !!opts.chain, id: opts.id, view: 'yield' };
     host.querySelectorAll('[data-spectrum-view]').forEach(btn => btn.addEventListener('click', () => {
       host.querySelectorAll('[data-spectrum-view]').forEach(b => {

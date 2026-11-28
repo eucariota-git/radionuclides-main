@@ -33,6 +33,11 @@ const CAREGIVER = (() => {
   const LN2 = Math.LN2;
   // |fn − fr| below this is treated as "the restriction changes nothing" (D60/D61)
   const EPS_F = 1e-12;
+  // Whole-day rounding of the minimum restriction (D40): a root within 1e-9 d
+  // (86 µs) above a whole day, whose dose meets the criterion within a relative
+  // 1e-9, is that day — floating-point residue, not a longer restriction.
+  const ADOPT_TOL_D = 1e-9;
+  const ADOPT_TOL_REL = 1e-9;
 
   let _data = null;
 
@@ -451,7 +456,17 @@ const CAREGIVER = (() => {
       inv.minRestrictionCode = code;
       inv.minRestriction_d = t === null ? null : t / S_PER_D;                     // D39
       const spcN = num(spc) ? spc : 0;
-      if (inv.minRestriction_d !== null) inv.adopted_d = Math.max(Math.ceil(inv.minRestriction_d), spcN);  // D40
+      if (inv.minRestriction_d !== null) {
+        // D40, ROUNDUP to whole days. The root is a floating-point number: an exact
+        // whole-day solution came out as 1.0000000000000013 d and was adopted as
+        // 2 d (audit 2026-11-28, finding 3: 43 of 98 constructed cases). The day
+        // below is kept only when the root is within ADOPT_TOL_D of it AND its
+        // dose, computed directly, meets the criterion within ADOPT_TOL_REL.
+        let d = Math.ceil(inv.minRestriction_d);
+        if (d > 0 && inv.minRestriction_d - (d - 1) <= ADOPT_TOL_D &&
+            doseWithRestriction(N, fr, fn, k, (d - 1) * S_PER_D) <= crit * (1 + ADOPT_TOL_REL)) d -= 1;
+        inv.adopted_d = Math.max(d, spcN);
+      }
       else if (code === 'not_dependent') inv.adopted_d = spcN;
       if (inv.adopted_d !== null) {
         // F40

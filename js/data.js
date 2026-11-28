@@ -161,11 +161,12 @@ const PHYSICS = (() => {
   // combining post-edge μ with pre-edge B underestimated T by ~300× at 88.2 keV
   // (audit 2026-07-15, finding 1), i.e. in the NON-conservative direction.
   //
-  // ICRP-107 photon energies are rounded to 0.1 keV, so a line stored as 88.0 keV
-  // (e.g. Cd-109, true energy 88.034 keV — actually ABOVE the edge) falls in the
-  // sub-edge branch. That assignment is deliberate: it is the conservative one
-  // (overestimates T, hence dose). Residual uncertainty for lines within ±0.05 keV
-  // of the edge is ~2× and stems from the source data's precision, not the model.
+  // ICRP-107 photon energies keep the source precision (0.0001 keV) since v1.24.0.
+  // Until then they were rounded to 0.1 keV, which put 9 lines on the wrong side
+  // of the edge (Cd-109/Ag-109m 88.0336 keV, Pd-109 88.0400, Ra-227/Ra-230/Pa-227…
+  // 88.0271 → 88.0 keV, sub-edge). That was NOT conservative in general: Cd-109
+  // H*(10) through Pb, T = 1.758 % instead of 1.831 % at 0.1 mm (−3.9 %), but
+  // 0.253 % instead of 0.122 % at 1 mm (×2.08) — audit 2026-11-28, finding 1.
   // ---------------------------------------------------------------------------
   const PB_KEDGE_MEV = 0.0880045;
 

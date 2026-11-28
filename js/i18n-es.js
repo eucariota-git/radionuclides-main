@@ -403,8 +403,8 @@ const I18N_ES = {
     '⚠ Above': '⚠ Por encima',
     '✓ Not above': '✓ No supera',
     'Enter the mass of material to evaluate this criterion.': 'Introduzca la masa del material para evaluar este criterio.',
-    'Mass above 1000 kg: Annex II A.1.c applies (Table A1 values, see the clearance block).':
-      'Masa superior a 1000 kg: se aplica el anexo II A.1.c (valores de la tabla A1; véase el bloque de desclasificación).',
+    'Mass above 1000 kg: Table B and the CSN values apply to practices with moderate quantities (Annex IV B: not more than 1000 kg); Annex II A.1.c applies (Table A1 values, see the clearance block).':
+      'Masa superior a 1000 kg: la tabla B y los valores del CSN se refieren a prácticas con cantidades moderadas (anexo IV B: no más de 1000 kg); se aplica el anexo II A.1.c (valores de la tabla A1; véase el bloque de desclasificación).',
     'Separate criteria (Annex II A.1); for several sources Σ Aᵢ/limitᵢ ≤ 1. Single-nuclide values: sums over sources and mixtures are not evaluated; exemption also requires a justified practice.':
       'Criterios distintos (anexo II A.1); para varias fuentes, Σ Aᵢ/límiteᵢ ≤ 1. Valores para un solo nucleido: no se evalúan sumas de fuentes ni mezclas; la exención exige además una práctica justificada.',
     'Decay Curve': 'Curva de decaimiento',
@@ -490,12 +490,14 @@ const I18N_ES = {
     'CSN values': 'Valores del CSN',
     'not evaluated: no mass of material entered': 'no evaluado: no se ha introducido la masa del material',
     'not applicable: mass above 1000 kg (Annex II A.1.c — Table A1)': 'no aplicable: masa superior a 1000 kg (anexo II A.1.c — tabla A1)',
+    'not applicable: mass above 1000 kg — Table B and the CSN values are for moderate quantities (Annex IV B); Annex II A.1.c — Table A1':
+      'no aplicable: masa superior a 1000 kg — la tabla B y los valores del CSN se refieren a cantidades moderadas (anexo IV B); anexo II A.1.c — tabla A1',
     'Table B': 'Tabla B',
     'Note': 'Nota',
-    'Exemption: Annex II A.1 criteria a) total activity (column 3) and b) activity per unit mass for ≤ 1000 kg (column 2) are separate criteria, shown for one nuclide; sums over several sources or mixtures are not evaluated.':
-      'Exención: los criterios del anexo II A.1 a) actividad total (columna 3) y b) actividad por unidad de masa para ≤ 1000 kg (columna 2) son criterios distintos, mostrados para un nucleido; no se evalúan sumas de varias fuentes ni mezclas.',
-    'Exemption: the CSN values (Annex II A.3.a) of a) total activity and b) activity per unit mass for ≤ 1000 kg are separate criteria, as in Table B, shown for one nuclide; sums over several sources or mixtures are not evaluated.':
-      'Exención: los valores del CSN (anexo II A.3.a) de a) actividad total y b) actividad por unidad de masa para ≤ 1000 kg son criterios distintos, como en la tabla B, mostrados para un nucleido; no se evalúan sumas de varias fuentes ni mezclas.',
+    'Exemption: Annex II A.1 criteria a) total activity of a source (column 3) and b) activity per unit mass of a material (column 2) are separate criteria, both for practices with moderate quantities (not more than 1000 kg, Annex IV B), shown for one nuclide; sums over several sources or mixtures are not evaluated.':
+      'Exención: los criterios del anexo II A.1 a) actividad total de una fuente (columna 3) y b) actividad por unidad de masa de un material (columna 2) son criterios distintos, ambos para prácticas con cantidades moderadas (no más de 1000 kg, anexo IV B), mostrados para un nucleido; no se evalúan sumas de varias fuentes ni mezclas.',
+    'Exemption: the CSN values (Annex II A.3.a) of a) total activity of a source and b) activity per unit mass of a material are separate criteria, as in Table B, both for practices with moderate quantities (not more than 1000 kg), shown for one nuclide; sums over several sources or mixtures are not evaluated.':
+      'Exención: los valores del CSN (anexo II A.3.a) de a) actividad total de una fuente y b) actividad por unidad de masa de un material son criterios distintos, como en la tabla B, ambos para prácticas con cantidades moderadas (no más de 1000 kg), mostrados para un nucleido; no se evalúan sumas de varias fuentes ni mezclas.',
     'Exponential decay of an isolated nuclide, A(t) = A₀·e^(−λt), with the half-life stated in the header. Dates and times are local times of the device that produced the report.':
       'Decaimiento exponencial de un nucleido aislado, A(t) = A₀·e^(−λt), con el periodo de semidesintegración indicado en la cabecera. Las fechas y horas son las locales del dispositivo que generó el informe.',
     'ICRP 107 extended entry: decay data not manually validated. Verify against primary sources before regulatory use.':
@@ -762,8 +764,8 @@ const I18N_ES = {
     'External coefficient geometry': 'Geometría del coeficiente externo',
     'Sludge mass lateral extent': 'Extensión lateral de la masa de lodo',
     'A value of 0 means no comparison.': 'Un valor de 0 significa que no se compara.',
-    'Photon-only coefficients: bremsstrahlung from beta and positron emission is not included nor bounded — more severe for F-18 and I-131 than for Lu-177, least for Tc-99m.':
-      'Coeficientes solo de fotones: la radiación de frenado de la emisión beta y de positrones no se incluye ni se acota; la limitación es mayor para F-18 e I-131 que para Lu-177, y menor para Tc-99m.',
+    'Photon-only coefficients, hence lower bounds: the omitted bremsstrahlung is a one-sided bias bounded at +0.55 % for Lu-177 and at most +0.08 % for the other nuclides; the direct electron dose is only roughly bounded (Lu-177 at most +1.01 %).':
+      'Coeficientes solo de fotones y, por tanto, cotas inferiores: la radiación de frenado omitida es un sesgo por defecto acotado en +0,55 % para el Lu-177 y en +0,08 % como máximo para los demás nucleidos; la dosis directa de electrones solo está acotada de forma burda (Lu-177, +1,01 % como máximo).',
     'The coefficient belongs to this model geometry; its use for a specific plant must be justified.':
       'El coeficiente corresponde a esta geometría del modelo; su uso para una planta concreta debe justificarse.',
     'Show intermediate values': 'Mostrar valores intermedios',
@@ -910,16 +912,16 @@ const I18N_ES = {
       "Proporción de pacientes cuyo domicilio vierte a esta depuradora. Solo se aplica a la actividad excretada en el domicilio.",
     "Wet (dewatered) sludge production":
       "Producción de lodo húmedo (deshidratado)",
-    "Annual mass of dewatered sludge produced by the plant. Site-specific; the default has not been verified.":
-      "Masa anual de lodo deshidratado que produce la planta. Propio de la planta; el valor por defecto no se ha verificado.",
+    "Annual mass of dewatered sludge produced by the plant. Site-specific; the default is an order-of-magnitude example.":
+      "Masa anual de lodo deshidratado que produce la planta. Propio de la planta; el valor por defecto es un ejemplo de orden de magnitud.",
     "Solids fraction of wet sludge":
       "Fracción de sólidos del lodo húmedo",
     "Dry-matter fraction of the dewatered sludge (0–1). Site hypothesis; affects only inhalation.":
       "Fracción de materia seca del lodo deshidratado (0–1). Hipótesis del emplazamiento; solo afecta a la inhalación.",
     "Wet sludge density":
       "Densidad del lodo húmedo",
-    "Density of the dewatered sludge; converts Bq/kg to Bq/m³ for the external pathway.":
-      "Densidad del lodo deshidratado; convierte Bq/kg en Bq/m³ para la vía externa.",
+    "Density of the dewatered sludge; converts Bq/kg to Bq/m³ for the external pathway. The PHITS coefficients were calculated for sludge of 1200 kg/m³: another density changes only this conversion, not the coefficient (self-absorption is not recalculated).":
+      "Densidad del lodo deshidratado; convierte Bq/kg en Bq/m³ para la vía externa. Los coeficientes PHITS se calcularon para lodo de 1200 kg/m³: otra densidad solo cambia esta conversión, no el coeficiente (no se recalcula la autoabsorción).",
     "Dust loading in air":
       "Carga de polvo en el aire",
     "Mass of resuspended dry sludge per m³ of air breathed by the operator.":
@@ -960,8 +962,8 @@ const I18N_ES = {
       "NUREG/CR-5814 §5.2.1 (≈ 0,2 h).",
     "Site-specific; applies only to the activity excreted at home (the hospital discharges to this STP). Default 100 %: all patients assumed to live in the catchment (conservative).":
       "Propio del emplazamiento; solo se aplica a la actividad excretada en el domicilio (el hospital vierte a esta depuradora). Por defecto 100 %: se supone que todos los pacientes viven en la zona servida (conservador).",
-    "Site-specific: PRTR-España (prtr-es.miteco.gob.es), waste code LER 19 08 05. The 5090 t/y default is an illustrative value; it has NOT been verified against a PRTR declaration (year, waste and mass basis).":
-      "Propio del emplazamiento: PRTR-España (prtr-es.miteco.gob.es), código de residuo LER 19 08 05. El valor por defecto de 5090 t/a es ilustrativo; NO se ha verificado con ninguna declaración PRTR (año, residuo y base másica).",
+    "Site-specific: PRTR-España (prtr-es.miteco.gob.es), waste code LER 19 08 05. The 5090 t/y default is of the order of a 2024 PRTR declaration of a Spanish urban STP; that figure is a waste TRANSFER, not necessarily the plant's total annual production, and PRTR does not state its mass basis (wet basis inferred). Replace it with the plant's own value.":
+      "Propio del emplazamiento: PRTR-España (prtr-es.miteco.gob.es), código de residuo LER 19 08 05. El valor por defecto de 5090 t/a es del orden de una declaración PRTR de 2024 de una EDAR urbana española; esa cifra es una TRANSFERENCIA de residuo, no necesariamente la producción anual total de la planta, y PRTR no indica su base másica (se infiere base húmeda). Sustitúyalo por el valor de la planta.",
     "Site hypothesis (illustrative value); NUREG/CR-5814 uses 0.30. Only the inhalation pathway depends on it (the external pathway uses the wet-sludge concentration).":
       "Hipótesis del emplazamiento (valor ilustrativo); NUREG/CR-5814 usa 0,30. Solo depende de él la vía de inhalación (la vía externa usa la concentración en lodo húmedo).",
     "NUREG/CR-5814 (1992), Table A.16.":
@@ -992,8 +994,8 @@ const I18N_ES = {
       "NUREG/CR-5814 prescribe una lámina infinita; ningún coeficiente publicado la cubre. Para el Lu-177, el estudio PHITS midió que el coeficiente de 45 × 45 m recoge el 73–75 % de la lámina infinita (10 × 10 m: ≈ 51 %). No existe una medida equivalente para el I-131.",
     "Water slab 600 × 200 × 50 cm (6 m³), receptor 1 m above the centre of its surface":
       "Lámina de agua de 600 × 200 × 50 cm (6 m³), receptor a 1 m sobre el centro de su superficie",
-    "NUREG/CR-5814 §5.2.1 and Table A.20. The coefficients are photon-only: bremsstrahlung from beta and positron emission is not included and has not been bounded for this geometry (the CSDA range in air of a 0.5 MeV electron exceeds the 1 m distance). The limitation is more severe for F-18 and I-131 than for Lu-177, and least for Tc-99m.":
-      "NUREG/CR-5814 §5.2.1 y tabla A.20. Los coeficientes son solo de fotones: no incluyen la radiación de frenado de la emisión beta y de positrones, que no se ha acotado para esta geometría (el alcance CSDA en aire de un electrón de 0,5 MeV supera la distancia de 1 m). La limitación es mayor para el F-18 y el I-131 que para el Lu-177, y menor para el Tc-99m.",
+    "NUREG/CR-5814 §5.2.1 and Table A.20. The coefficients are photon-only, hence lower bounds: the bremsstrahlung produced in the water is omitted. The PHITS report bounds that omission as a one-sided bias of known sign, declared apart from the Monte Carlo uncertainty and not applied as a correction: +0 to +0.55 % (Lu-177), +0.08 % (I-131), +0.04 % (F-18), +0.02 % (Lu-177m), +0.01 % (Tc-99m). The direct dose of the electrons that reach the receptor is a different contribution, bounded only roughly and not resolved (upper bounds +1.01 %, +0.41 %, +0.29 %, +0.01 % and 0 %, in the same order).":
+      "NUREG/CR-5814 §5.2.1 y tabla A.20. Los coeficientes son solo de fotones y, por tanto, cotas inferiores: se omite la radiación de frenado producida en el agua. El informe PHITS acota esa omisión como un sesgo por defecto de signo conocido, declarado aparte de la incertidumbre de Montecarlo y no aplicado como corrección: de +0 a +0,55 % (Lu-177), +0,08 % (I-131), +0,04 % (F-18), +0,02 % (Lu-177m) y +0,01 % (Tc-99m). La dosis directa de los electrones que alcanzan al receptor es una contribución distinta, acotada solo de forma burda y no resuelta (cotas superiores de +1,01 %, +0,41 %, +0,29 %, +0,01 % y 0 %, en el mismo orden).",
     "Administered activity per cycle":
       "Actividad administrada por ciclo",
     "Administered activity per treatment: enter the facility's value. For reference, patients usually leave hospital with less than 0.8 GBq (informative)":
@@ -1097,7 +1099,8 @@ const I18N_ES = {
     'Required for «Other criterion».': 'Necesario para «Otro criterio».',
     'Minimum restriction of the product information (d, optional)': 'Restricción mínima de la ficha técnica (d, opcional)',
     'Minimum restriction of the product information': 'Restricción mínima de la ficha técnica',
-    'Lower bound for the adopted restriction.': 'Límite inferior de la restricción adoptada.',
+    'Lower bound for the adopted restriction. The product information may count its periods from each administration and give different ones for close contact and for sleeping apart, and for other people, children and pregnant women: enter the period of the row and the person assessed. This app counts from discharge, so a period counted from administration is met with margin.':
+      'Límite inferior de la restricción adoptada. La ficha técnica puede contar sus plazos desde cada administración y dar plazos distintos para el contacto estrecho y para dormir por separado, y para otras personas, niños y embarazadas: introduzca el plazo de la fila y de la persona evaluadas. Esta app cuenta desde el alta, de modo que un plazo contado desde la administración se cumple con margen.',
     'Proximity profile': 'Perfil de proximidad',
     'Kinetics presets and their sources': 'Cinéticas predefinidas y sus fuentes',
     'Values entered by hand. Choose a preset to fill the kinetics from the literature.': 'Valores introducidos a mano. Elija una cinética predefinida para rellenarla con datos de la literatura.',
@@ -1592,8 +1595,8 @@ const I18N_ES = {
       'Espectro de fotones de $1: energía frente a rendimiento o fracción de dosis; la tabla de debajo recoge las mismas líneas'],
     [/^Line table \((\d+) lines?\)$/, (m, n) => `Tabla de líneas (${n} ${n === '1' ? 'línea' : 'líneas'})`],
     [/^(\d+) lines?$/, (m, n) => `${n} ${n === '1' ? 'línea' : 'líneas'}`],
-    [/^Energies to 0\.1 keV, as stored in the ICRP 107 index\. Type — G: gamma; X: X-ray; AQ: annihilation photons\. Yield: photons emitted per 100 decays( of the parent \(progeny lines scaled by their equilibrium activity per parent decay\))?\.$/,
-      (m, par) => 'Energías a 0,1 keV, tal como figuran en el índice de ICRP 107. Tipo — G: gamma; X: rayos X; AQ: fotones de aniquilación. Rendimiento: fotones emitidos por 100 desintegraciones' +
+    [/^Energies shown to 0\.1 keV; the ICRP 107 index and the calculations keep 0\.0001 keV\. Type — G: gamma; X: X-ray; AQ: annihilation photons\. Yield: photons emitted per 100 decays( of the parent \(progeny lines scaled by their equilibrium activity per parent decay\))?\.$/,
+      (m, par) => 'Energías mostradas a 0,1 keV; el índice de ICRP 107 y los cálculos conservan 0,0001 keV. Tipo — G: gamma; X: rayos X; AQ: fotones de aniquilación. Rendimiento: fotones emitidos por 100 desintegraciones' +
         (par ? ' del padre (las líneas de la progenie se escalan con su actividad de equilibrio por desintegración del padre)' : '') + '.'],
     [/^(Gamma|X-ray|Annihilation): yield (.+) % · share of Γ H\*\(10\) (.+) %$/, (m, ty, y, s) =>
       `${{ Gamma: 'Gamma', 'X-ray': 'Rayos X', Annihilation: 'Aniquilación' }[ty]}: rendimiento ${y} % · fracción de Γ H*(10) ${s} %`],
@@ -1613,8 +1616,8 @@ const I18N_ES = {
     [/^Sv\/Bq · RD 783\/2001 Annex III table a\), kept in force( · most restrictive of (\d+) forms)?$/, (m, f, n) =>
       'Sv/Bq · RD 783/2001, anexo III, tabla a), mantenida en vigor' + (f ? ` · la más restrictiva de ${n} formas` : '')],
     // Decay, nuclide with a CSN exemption value (Annex II A.3.a): criteria labels, screen hint and report row
-    [/^([ab])\) (Total activity|Moderate quantity)( \(≤ 1000 kg\))?(,| —) CSN value$/, (m, k, c, q, sep) =>
-      `${k}) ${c === 'Total activity' ? 'Actividad total' : 'Cantidad moderada'}${q || ''}${sep} valor del CSN`],
+    [/^([ab])\) (Source, total activity|Material, moderate quantity)( \(≤ 1000 kg\))?(,| —) CSN value$/, (m, k, c, q, sep) =>
+      `${k}) ${c === 'Source, total activity' ? 'Fuente, actividad total' : 'Material, cantidad moderada'}${q || ''}${sep} valor del CSN`],
     [/^(?:([A-Z][a-z]?-\d+m?): not|Not) in Table B\. Resolution of the Consejo de Seguridad Nuclear of 16 June 2025 [\s\S]+$/, (m, id) =>
       `${id ? id + ': no' : 'No'} figura en la tabla B. Resolución del Consejo de Seguridad Nuclear de 16 de junio de 2025 (acordada por el Pleno el 11 de junio de 2025; publicada en la web del CSN, no en el BOE), valores de exención para Y-88 y Ba-133 en virtud del anexo II A.3.a del RD 1217/2024, para radionucleidos que no figuran en el anexo IV.`],
     [/^H\*\/H′: ICRP 107 \(2008\) \+ ICRP 74 \(1996\), A\.21(, incl\. [^()]+)? \(not manually validated\)$/, m => esSource(m)],
@@ -1630,8 +1633,8 @@ const I18N_ES = {
     [/^at t = (.+)$/, 'en t = $1'],
     [/^\((.+) × value\)$/, '($1 × valor)'],
     [/^Reached after ~ (.+)$/, 'Se alcanza tras ~ $1'],
-    [/^a\) Total activity — column 3((?: \([a-z0-9]\))?)$/, 'a) Actividad total — columna 3$1'],
-    [/^b\) Moderate quantity — column 2((?: \([a-z0-9]\))?)$/, 'b) Cantidad moderada — columna 2$1'],
+    [/^a\) Source, total activity — column 3((?: \([a-z0-9]\))?)$/, 'a) Fuente, actividad total — columna 3$1'],
+    [/^b\) Material, moderate quantity — column 2((?: \([a-z0-9]\))?)$/, 'b) Material, cantidad moderada — columna 2$1'],
     [/^(\S+) decay curve \(([^)]+)\)(: [\s\S]+)?$/, (m, sym, u, val) => `Curva de decaimiento de ${sym} (${u})${val || ''}`],
     [/^Elapsed time: (.+)$/, 'Tiempo transcurrido: $1'],
     [/^Time \((.+)\)$/, 'Tiempo ($1)'],
@@ -1661,9 +1664,9 @@ const I18N_ES = {
       `${s === 'ABOVE' ? 'POR ENCIMA DEL' : 'EN O POR DEBAJO DEL'} nivel individual de la tabla A1 (${r} × nivel)`],
     [/^(.+ kBq\/kg) \((\S+), note \((\w)\); progeny ([^)]+)\)([\s\S]*)$/, (m, v, id, n, p, rest) =>
       `${v} (${id}, nota (${n}); progenie ${p})${rest.replace(' — As printed in the BOE: ', ' — Tal como figura en el BOE: ')}`],
-    [/^a\) Total activity, column 3((?: \([a-z0-9]\))?)$/, 'a) Actividad total, columna 3$1'],
-    [/^b\) Moderate quantity \(≤ 1000 kg\), column 2((?: \([a-z0-9]\))?)$/, 'b) Cantidad moderada (≤ 1000 kg), columna 2$1'],
-    [/^b\) Moderate quantity, column 2((?: \([a-z0-9]\))?)$/, 'b) Cantidad moderada, columna 2$1'],
+    [/^a\) Source, total activity, column 3((?: \([a-z0-9]\))?)$/, 'a) Fuente, actividad total, columna 3$1'],
+    [/^b\) Material, moderate quantity \(≤ 1000 kg\), column 2((?: \([a-z0-9]\))?)$/, 'b) Material, cantidad moderada (≤ 1000 kg), columna 2$1'],
+    [/^b\) Material, moderate quantity, column 2((?: \([a-z0-9]\))?)$/, 'b) Material, cantidad moderada, columna 2$1'],
     [/^(.+ (?:Bq|kBq\/kg); t = 0: [\s\S]+ × value)$/, m => m.split(' × value').join(' × valor')],
     [/^(\S+): (Not in Table (?:A1|B)\.[\s\S]+)$/, (m, id, t) => `${id}: ${esText(t)}`],
 

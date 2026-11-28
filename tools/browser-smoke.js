@@ -804,7 +804,7 @@ async function main() {
       await sleep(600);
       const ex = (await text('#exemptionContent')).replace(/\s+/g, ' ');
       check('decay Ba-133: «CSN value» criteria a) and b) from the CSN Resolution of 16 June 2025, no «column 2/3»',
-        /a\) Total activity — CSN value/.test(ex) && /b\) Moderate quantity — CSN value/.test(ex) && /16 June 2025/.test(ex) &&
+        /a\) Source, total activity — CSN value/.test(ex) && /b\) Material, moderate quantity — CSN value/.test(ex) && /16 June 2025/.test(ex) &&
         !/column [23]/.test(ex) && /1 ?× ?10⁶ Bq|1E\+?6 Bq|1,?000,?000 Bq/.test(ex), ex.slice(0, 300));
       // v1.23.0 (text audit): the heading no longer says «Table B»; the values are named per case
       const exHead = await text('#exemptionSection h3');
@@ -814,7 +814,7 @@ async function main() {
       await ev(`document.getElementById('langToggle').click()`); await sleep(400);
       const exEs = (await text('#exemptionContent')).replace(/\s+/g, ' ');
       check('decay Ba-133 ES: «valor del CSN» and the resolution in Spanish',
-        /a\) Actividad total — valor del CSN/.test(exEs) && /b\) Cantidad moderada — valor del CSN/.test(exEs) &&
+        /a\) Fuente, actividad total — valor del CSN/.test(exEs) && /b\) Material, cantidad moderada — valor del CSN/.test(exEs) &&
         /No figura en la tabla B\. Resolución del Consejo de Seguridad Nuclear de 16 de junio de 2025/.test(exEs), exEs.slice(0, 300));
       await ev(`document.getElementById('langToggle').click()`); await sleep(300);
       await open('index.html?id=Y-88', 1280);
@@ -822,6 +822,35 @@ async function main() {
       check('properties Y-88: «Exemption ≤ 1000 kg, CSN value» 10 kBq/kg, A1 not tabulated, e(g) «kept in force»',
         /Exemption ≤ 1000 kg, CSN value/.test(props) && /CSN Resolution of 16 June 2025/.test(props) && /kept in force/.test(props), props.slice(0, 400));
       await pageChecks('properties Y-88');
+    });
+    await guard('Audit 2026-11-28: K-40 report note, exemption above 1000 kg', async () => {
+      const setDecay = (a0, kg) => ev(`(() => { const s = (i, v) => { document.getElementById(i).value = v; };
+        s('A0', '${a0}'); s('vialWeight', '${kg}'); s('vialWeightUnit', 'kg');
+        document.getElementById('vialWeightUnit').dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      // K-40: Table B note (1) on screen AND in the printed report (the report used to drop it)
+      await open('decay.html?id=K-40', 1280);
+      await setDecay('0.5', '1'); await sleep(600);
+      const exK = (await text('#exemptionContent')).replace(/\s+/g, ' ');
+      await ev(`document.getElementById('btnPrintDecay').click()`); await sleep(400);
+      const repK = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+      check('decay K-40: note (1), potassium salts below 1000 kg, on screen and in the report',
+        /potassium salts in quantities below 1000 kg/.test(exK) && /potassium salts in quantities below 1000 kg/.test(repK), repK.slice(0, 300));
+      // Y-88 (CSN value), 1001 kg: neither a) nor b) applies
+      await open('decay.html?id=Y-88', 1280);
+      await setDecay('0.5', '1001'); await sleep(600);
+      const exY = (await text('#exemptionContent')).replace(/\s+/g, ' ');
+      check('decay Y-88, 1001 kg: a) and b) «Not applicable», no «Not above» status',
+        (exY.match(/Not applicable/g) || []).length === 2 && !/Not above/.test(exY) && /Annex IV B: not more than 1000 kg/.test(exY), exY.slice(0, 400));
+      await ev(`document.getElementById('btnPrintDecay').click()`); await sleep(400);
+      const repY = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+      check('decay Y-88, 1001 kg report: a) not applicable (moderate quantities, Annex IV B)',
+        /not applicable: mass above 1000 kg — Table B and the CSN values are for moderate quantities/.test(repY), repY.slice(0, 300));
+      await ev(`document.getElementById('langToggle').click()`); await sleep(400);
+      const exYes = (await text('#exemptionContent')).replace(/\s+/g, ' ');
+      check('decay Y-88, 1001 kg ES: «No aplicable» twice and the moderate-quantity note in Spanish',
+        (exYes.match(/No aplicable/g) || []).length === 2 && /cantidades moderadas \(anexo IV B: no más de 1000 kg\)/.test(exYes) && !/Mass above/.test(exYes), exYes.slice(0, 400));
+      await pageChecks('decay Y-88 1001 kg ES');
+      await ev(`document.getElementById('langToggle').click()`); await sleep(300);
     });
     await guard('Audit 2026-10-30 (second): A-1, A-5, A-7', async () => {
       // A-7: public lens and skin limits in the comparison box

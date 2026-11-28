@@ -193,8 +193,13 @@ function parseNDX(ndxPath) {
       const dBranch = parseFloat(d.branch);
       // [mn]? — metastable daughters (Tc-99m, Ba-137m, In-113m) must be kept:
       // without it Mo-99 listed only Tc-99 (12 %) and Cs-137/Sn-113 no daughter.
-      if (dName && dName.match(/^[A-Z][a-z]?-\d+[mn]?$/) &&!isNaN(dRec) && dRec > 0 && !isNaN(dBranch) && dBranch > 0 && dBranch <= 1.0) {
-        daughters.push({ name: dName, branching: dBranch });
+      // Record pointer 0 = the product has no record in ICRP 107 (stable end of
+      // chain): it is KEPT as a branch. Dropping it lost 578 named branches of
+      // 540 parents and shifted the positional mode labels — Kr-85m showed
+      // «B- → Kr-85 21.4 %» (that branch is IT; B- goes to Rb-85, 78.6 %) —
+      // audit 2026-11-28, finding 4. progeny() skips products absent from the index.
+      if (dName && dName.match(/^[A-Z][a-z]?-\d+[mn]?$/) && !isNaN(dRec) && dRec >= 0 && !isNaN(dBranch) && dBranch > 0 && dBranch <= 1.0) {
+        daughters.push({ name: dName, branching: dBranch, in_index: dRec > 0 });
       }
     }
 
@@ -217,9 +222,9 @@ function parseNDX(ndxPath) {
     // Z: derive from nuclide symbol (not in NDX file)
     const Z = getZFromNuclideName(nuclideId);
 
-    // Atomic mass
-    const amu = parseFloat(extractField(line, 'amu'));
-    const atomic_mass_u = (!isNaN(amu) && amu > 0 && amu < 300) ? Math.round(amu * 1000000) / 1000000 : null;
+    // Atomic mass: NOT exported. The NDX of the original release carries masses
+    // about 1 u too high (K-40 40.9618 u, true 39.9640 u; corrected in the ICRP
+    // 107 corrigenda files) and no calculation uses them — audit 2026-11-28.
 
     // NOTE: NDX does NOT contain ICRP-119 dose coefficients (ingestion/inhalation).
     // Those values should be sourced from the curated DB or ICRP-119 tables directly.
@@ -247,7 +252,6 @@ function parseNDX(ndxPath) {
       e_mean_electron_MeV,
       e_mean_photon_MeV,
       Z,
-      atomic_mass_u,
       dose_inhalation_Sv_per_Bq,
       dose_ingestion_Sv_per_Bq,
       e_max_beta_MeV: null,
@@ -324,7 +328,11 @@ function parseRAD(radPath, nuclides) {
     // energy >= 20 keV, yield >= 0.0001.
     if ((typeCode === 1 || typeCode === 2 || typeCode === 3) && energyMeV >= 0.020 && yieldValue >= 0.0001) {
       photonsForNuclide.push({
-        energy_keV: Math.round(energyMeV * 1000 * 10) / 10, // 1 decimal place
+        // Full source precision (6 significant figures in MeV → 0.0001 keV). Rounding
+        // to 0.1 keV moved 9 lines across the Pb K-edge (Cd-109 88.0336 → 88.0 keV,
+        // below 88.0045): transmission −3.9 % at 0.1 mm Pb, ×2.08 at 1 mm — not
+        // conservative in general (audit 2026-11-28, finding 1). Display rounds.
+        energy_keV: Math.round(energyMeV * 1000 * 1e4) / 1e4,
         yield_percent: Math.round(yieldValue * 100 * 10000) / 10000, // 4 decimal places
         type: typeCode === 1 ? 'G' : typeCode === 2 ? 'X' : 'AQ',
       });
@@ -411,8 +419,33 @@ function parseBET(betPath, nuclides) {
 }
 
 /**
- * Extract decay modes from daughters
+ * Decay mode of one branch, from the change of Z and A between parent and
+ * product — NOT from the position of the product in the NDX record: the order
+ * of the mode string and of the products are unrelated (Kr-85m «B-IT» lists
+ * Kr-85 first, the IT branch). A mode is assigned only when the transition
+ * supports it AND the NDX mode string contains it; otherwise null (the caller
+ * falls back to the raw mode string — never an invented mode).
  */
+function parseNuclideId(id) {
+  const m = id.match(/^([A-Z][a-z]?)-(\d+)([mn]?)$/);
+  return m && ATOMIC_NUMBERS[m[1]] ? { Z: ATOMIC_NUMBERS[m[1]], A: Number(m[2]), meta: m[3] !== '' } : null;
+}
+
+function branchMode(parentId, daughterName, rawModes) {
+  const p = parseNuclideId(parentId), q = parseNuclideId(daughterName);
+  if (!p || !q) return null;
+  const dZ = q.Z - p.Z, dA = q.A - p.A;
+  const has = m => rawModes.includes(m);
+  if (dZ === 0 && dA === 0 && p.meta && has('IT')) return 'IT';
+  if (dZ === 1 && dA === 0 && has('B-')) return 'B-';
+  if (dZ === -1 && dA === 0) {
+    const ec = has('EC'), bp = has('B+');
+    return ec && bp ? 'EC/B+' : ec ? 'EC' : bp ? 'B+' : null;
+  }
+  if (dZ === -2 && dA === -4 && has('A')) return 'A';
+  return null;
+}
+
 function buildDecayModes(nuclide) {
   const raw = nuclide.decay_mode_raw || '';
 
@@ -420,12 +453,16 @@ function buildDecayModes(nuclide) {
     return raw ? [{ mode: raw, branching: 1.0 }] : [{ mode: 'unknown', branching: 1.0 }];
   }
 
-  const modes = raw.match(/EC|IT|B\+|B-|A|SF|N|P/gi) || [];
-  return nuclide.daughters.map((d, idx) => ({
-    mode: modes[idx] || raw || 'decay',
-    daughter: d.name,
-    branching: d.branching,
-  }));
+  const modes = (raw.match(/EC|IT|B\+|B-|A|SF|N|P/gi) || []).map(m => m.toUpperCase());
+  return nuclide.daughters.map(d => {
+    const branch = {
+      mode: branchMode(nuclide.id, d.name, modes) || raw || 'decay',
+      daughter: d.name,
+      branching: d.branching,
+    };
+    if (!d.in_index) branch.end_of_chain = true;   // no ICRP 107 record (stable product)
+    return branch;
+  });
 }
 
 /**
@@ -531,6 +568,10 @@ function main() {
   console.log(`  ${withPhotons} nuclides with G/X/AQ photons (E≥20keV, yield≥0.01%)`);
   console.log(`  ${totalFilteredPhotons} total photon lines matching Cornejo criteria`);
   console.log(`  ${withBetEmax} nuclides with beta E_max data`);
+  const endBranches = nucledesArray.flatMap(n => n.decay_modes.filter(d => d.end_of_chain));
+  const rawFallback = nucledesArray.flatMap(n => n.decay_modes.filter(d => d.daughter && !/^(IT|B-|EC|B\+|EC\/B\+|A)$/.test(d.mode)));
+  console.log(`  ${endBranches.length} branches to products without an ICRP 107 record (end of chain), ${new Set(nucledesArray.filter(n => n.decay_modes.some(d => d.end_of_chain)).map(n => n.id)).size} parents`);
+  console.log(`  ${rawFallback.length} branches labelled with the raw NDX mode string (transition not identified)`);
 }
 
 main();

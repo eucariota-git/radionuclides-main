@@ -52,7 +52,7 @@ No hace falta instalación ni autenticación:
 1. Elija un nucleido (revisado o ampliado) e introduzca la **actividad inicial** (MBq, GBq, mCi, Ci, kBq).
 2. Indique el tiempo como **fecha/hora de referencia y objetivo** (hora local del dispositivo) o como **tiempo transcurrido**, que prevalece si se rellena.
 3. **Actividad objetivo** opcional: el tiempo hasta alcanzarla (un objetivo ≥ A₀ se indica como ya alcanzado o inalcanzable; cero, como nunca alcanzado en un tiempo finito).
-4. **Masa del material evaluado** opcional, la masa que contiene la actividad (indique si incluye el contenedor). Habilita la comprobación de desclasificación de la tabla A1 y los criterios de exención de la tabla B, que el anexo II A.1 establece *por separado*: a) actividad total de una fuente frente a la columna 3; b) cantidad moderada (≤ 1000 kg) frente a la columna 2. Y-88 y Ba-133, que no figuran en la tabla B, usan los valores de la Resolución del CSN de 16 de junio de 2025 (anexo II A.3.a), rotulados «valor del CSN».
+4. **Masa del material evaluado** opcional, la masa que contiene la actividad (indique si incluye el contenedor). Habilita la comprobación de desclasificación de la tabla A1 y los criterios de exención de la tabla B, que el anexo II A.1 establece *por separado*: a) actividad total de una fuente frente a la columna 3; b) actividad por unidad de masa de un material en cantidad moderada (≤ 1000 kg) frente a la columna 2. La tabla B se refiere a prácticas con cantidades moderadas (anexo IV B: no más de 1000 kg), de modo que con una masa superior a 1000 kg no se aplica ninguno de los dos criterios y rige el anexo II A.1.c (tabla A1). Y-88 y Ba-133, que no figuran en la tabla B, usan los valores de la Resolución del CSN de 16 de junio de 2025 (anexo II A.3.a), rotulados «valor del CSN».
 5. **Resultados** (se actualizan mientras escribe): A(t), fracción restante, la curva de decaimiento y una tabla de valores. Sin tiempo transcurrido ni fecha objetivo, los valores son los de t = 0, y una nota lo indica.
 
 **Limitaciones principales**: un solo nucleido; no se evalúan mezclas ni sumas de varias fuentes; alcanzar el nivel de la tabla A1 no es por sí solo una desclasificación (se aplica el anexo III).
@@ -94,7 +94,7 @@ No hace falta instalación ni autenticación:
 
 **Limitaciones principales**:
 - Es un modelo de cribado: vertido anual dividido entre el volumen anual de agua o la producción de lodos, con decaimiento solo durante el tránsito.
-- Los coeficientes externos son cálculos PHITS de José Ramón Sendón del Río, el autor, válidos solo para sus geometrías de modelo y solo de fotones en el escenario 1. Ninguno cubre la lámina infinita de NUREG/CR-5814.
+- Los coeficientes externos son cálculos PHITS de José Ramón Sendón del Río, el autor, válidos solo para sus geometrías de modelo y solo de fotones en el escenario 1 (cotas inferiores: la radiación de frenado omitida está acotada en +0,55 % para el Lu-177 y en +0,08 % como máximo para los demás). Ninguno cubre la lámina infinita de NUREG/CR-5814.
 - El F-18 no tiene coeficiente externo para el escenario 2, de modo que ese total es una suma parcial (≥).
 - El I-131 no tiene actividad administrada por defecto: introduzca el valor de la instalación.
 - **No es una evaluación completa del vertido**: las condiciones del apartado II.A.4 de la IS-28 y la desclasificación de mezclas se evalúan aparte.

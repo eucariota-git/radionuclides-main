@@ -402,6 +402,24 @@ test('single-line spectrum [511 keV] equals e^(−μx) at 1 cm Pb',
 
   test('buildShieldingSpectrum returns null when no line passes the filter',
     PHYSICS_.buildShieldingSpectrum([{ energy_keV: 10, yield_percent: 50, type: 'X' }]) === null ? 1 : 0, 1, 0);
+
+  // 11g-bis (audit 2026-11-28, finding 1): index energies keep the source
+  // precision, so the Cd-109 88.0336 keV line sits ABOVE the Pb K-edge
+  // (88.0045 keV). Rounded to 88.0 keV it fell below it: T at 0.1 mm Pb was
+  // 1.758 % (now 1.831 %) and at 1 mm 0.2534 % (now 0.1219 %).
+  const cd109 = icrpIndex.nuclides.find(n => n.id === 'Cd-109');
+  const cdLine = cd109.photons.find(p => Math.abs(p.energy_keV - 88.0336) < 1e-6);
+  test('Cd-109 index line at 88.0336 keV (source precision, not 88.0)', cdLine ? cdLine.energy_keV : NaN, 88.0336, 1e-9);
+  test('Cd-109 88.0336 keV line is above the Pb K-edge', cdLine && cdLine.energy_keV / 1000 > 0.0880045 ? 1 : 0, 1, 0);
+  const cdSp = PHYSICS_.buildShieldingSpectrum(cd109.photons, 'H10');
+  test('Cd-109 H*(10) T(0.1 mm Pb) = 1.831 % (line above the edge)', CALC_.transmissionSpectrum(0.01, cdSp, 'Pb'), 1.831e-2, 0.002);
+  test('Cd-109 H*(10) T(1 mm Pb) = 0.1219 % (line above the edge)', CALC_.transmissionSpectrum(0.1, cdSp, 'Pb'), 1.219e-3, 0.002);
+  let crossing = 0;
+  for (const n of icrpIndex.nuclides) for (const p of n.photons) {
+    const r = Math.round(p.energy_keV * 10) / 10 / 1000, e = p.energy_keV / 1000;
+    if ((r >= 0.0880045) !== (e >= 0.0880045)) crossing++;
+  }
+  test('index lines that 0.1 keV rounding would move across the Pb K-edge = 9', crossing, 9, 0);
 }
 console.log();
 
@@ -621,9 +639,10 @@ test('B clamps beyond 40 mfp (concrete, 1 MeV)',
     console.log(`  ✗ K-edge step unphysical: T(87.9)/T(88.2) = ${rEdge.toExponential(2)}`);
   }
 
-  // Lines stored at exactly 88.0 keV (ICRP-107 rounds to 0.1 keV; e.g. Cd-109,
-  // true 88.034 keV) must take the sub-edge branch — the conservative choice.
-  test('88.0 keV line takes the sub-edge μ (conservative, source rounds to 0.1 keV)',
+  // A line at 88.0 keV is below the 88.0045 keV edge and takes the sub-edge
+  // branch. (The index no longer rounds Cd-109's 88.0336 keV line to 88.0 —
+  // v1.24.0, see 11g-bis: that rounding was not conservative in general.)
+  test('88.0 keV line (below the edge) takes the sub-edge μ',
     PHYSICS_.getMu(0.0880, 'Pb') / RHO_PB, 1.910, 1e-3);
 }
 

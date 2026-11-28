@@ -287,8 +287,8 @@
   const PG = data.parameters;          // { common, s1, s2 }
   // Version of the PHITS report behind a coefficient: first 12 characters of its SHA-256 (report and CSV only)
   const shaOf = rf => (rf && rf.sha256 ? rf.sha256.slice(0, 12) : '');
-  // Scenario 1 limitation on screen; the full note (with the CSDA argument) is in Method and in the report
-  const S1_SHORT = 'Photon-only coefficients: bremsstrahlung from beta and positron emission is not included nor bounded — more severe for F-18 and I-131 than for Lu-177, least for Tc-99m.';
+  // Scenario 1 limitation on screen; the full note (bias per nuclide) is in Method and in the report
+  const S1_SHORT = 'Photon-only coefficients, hence lower bounds: the omitted bremsstrahlung is a one-sided bias bounded at +0.55 % for Lu-177 and at most +0.08 % for the other nuclides; the direct electron dose is only roughly bounded (Lu-177 at most +1.01 %).';
   const esc = UTILS.escapeHtml;
   const SCEN = ['common', 's1', 's2'];
   const GRID = { common: 'commonGrid', s1: 's1Grid', s2: 's2Grid' };

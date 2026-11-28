@@ -591,11 +591,13 @@
       : method === 'narrow_beam_spectrum'
       ? `<span class="tag tag-other" style="font-size:.72rem;vertical-align:middle;">Narrow beam · ${sp.length}-line spectrum + build-up</span>`
       : '<span class="tag tag-other" style="font-size:.72rem;vertical-align:middle;">Narrow beam + build-up</span>';
+    // ICRP 107 energies carry 0.0001 keV (source precision, v1.24.0): shown to 0.1 keV
+    const repE = UTILS.num(Number(n.representative_energy_keV.toFixed(1)));
     const energyLabel = method === 'archer'
       ? 'full photon spectrum (published fit)'
       : method === 'narrow_beam_spectrum'
-      ? `spectrum-weighted (rep. ${n.representative_energy_keV} keV)`
-      : `at ${n.representative_energy_keV} keV`;
+      ? `spectrum-weighted (rep. ${repE} keV)`
+      : `at ${repE} keV`;
     const hvlBasis = method === 'archer' ? 'Archer fit' : 'H*(10)';
 
     const el = document.getElementById('hvlInfo');

@@ -231,6 +231,19 @@
     const tag = r => (r.note ? ` (${r.note})` : '');
     return { col2: b.rows.map(r => `${r.conc_kBq_kg}${tag(r)}`).join(' | '), col3: b.rows.map(r => `${r.activity_Bq}${tag(r)}`).join(' | ') };
   };
+  // Applicability notes of a Table B / CSN row — the SAME pieces on screen and in
+  // the report. The report printed them only with progeny or a source
+  // inconsistency, so K-40 lost note (1), potassium salts in quantities BELOW
+  // 1000 kg (audit 2026-11-28, finding 2).
+  const exemptionRowNotes = row => [
+    row.note_text,
+    row.progeny.length ? `Progeny: ${row.progeny.join(', ')}` : '',
+    row.source_inconsistency ? `⚠ ${row.source_inconsistency}` : '',
+  ].filter(Boolean);
+  // Table B and the CSN values are for practices with MODERATE quantities (Annex
+  // IV B: not more than 1000 kg). Above that mass NEITHER a) nor b) applies —
+  // user decision 2026-11-28 — and Annex II A.1.c (Table A1) is the criterion.
+  const EXEMPTION_MASS_ABOVE = 'Mass above 1000 kg: Table B and the CSN values apply to practices with moderate quantities (Annex IV B: not more than 1000 kg); Annex II A.1.c applies (Table A1 values, see the clearance block).';
 
   // ---- Nuclide resolution function ----
   function resolveNuclide(id) {
@@ -1046,29 +1059,30 @@
         html += ex.rows.map(row => {
           const tag = row.note ? ` (${UTILS.escapeHtml(row.note)})` : '';
           const tA = tReach(A0_Bq, row.activity_Bq);
+          const keyA = `<div class="prop-key">a) Source, total activity &mdash; ${col(3)}${tag}</div>`;
+          const keyB = `<div class="prop-key">b) Material, moderate quantity &mdash; ${col(2)}${tag}</div>`;
+          const notApplicable = `<div class="prop-val">Not applicable</div>
+              <div class="prop-note">${UTILS.escapeHtml(EXEMPTION_MASS_ABOVE)}</div>`;
           let crit = `<div class="prop-grid">
-            <div class="prop-item"><div class="prop-key">a) Total activity &mdash; ${col(3)}${tag}</div>
+            <div class="prop-item">${keyA}${weight_kg !== null && weight_kg > 1000 ? notApplicable : `
               <div class="prop-val">${UTILS.fmtSig(row.activity_Bq, 1)} Bq</div>
-              <div class="prop-note">t = 0: ${status(A0_Bq, row.activity_Bq)}${t_h > 0 ? `<br>t = ${UTILS.fmt(t_h)} h: ${status(At_Bq, row.activity_Bq)}` : ''}${tA ? `<br>Reached after &#126; ${fmtT(tA)}` : ''}</div></div>`;
+              <div class="prop-note">t = 0: ${status(A0_Bq, row.activity_Bq)}${t_h > 0 ? `<br>t = ${UTILS.fmt(t_h)} h: ${status(At_Bq, row.activity_Bq)}` : ''}${tA ? `<br>Reached after &#126; ${fmtT(tA)}` : ''}</div>`}</div>`;
           if (weight_kg === null) {
-            crit += `<div class="prop-item"><div class="prop-key">b) Moderate quantity &mdash; ${col(2)}${tag}</div>
+            crit += `<div class="prop-item">${keyB}
               <div class="prop-val">${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg</div>
               <div class="prop-note">Enter the mass of material to evaluate this criterion.</div></div>`;
           } else if (weight_kg > 1000) {
-            crit += `<div class="prop-item"><div class="prop-key">b) Moderate quantity &mdash; ${col(2)}${tag}</div>
-              <div class="prop-val">Not applicable</div>
-              <div class="prop-note">Mass above 1000 kg: Annex II A.1.c applies (Table A1 values, see the clearance block).</div></div>`;
+            crit += `<div class="prop-item">${keyB}${notApplicable}</div>`;
           } else {
             const c0 = A0_MBq * 1e3 / weight_kg, ct = At_MBq * 1e3 / weight_kg;   // kBq/kg
             const tC = tReach(c0, row.conc_kBq_kg);
-            crit += `<div class="prop-item"><div class="prop-key">b) Moderate quantity &mdash; ${col(2)}${tag}</div>
+            crit += `<div class="prop-item">${keyB}
               <div class="prop-val">${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg</div>
               <div class="prop-note">t = 0: ${status(c0, row.conc_kBq_kg)}${t_h > 0 ? `<br>t = ${UTILS.fmt(t_h)} h: ${status(ct, row.conc_kBq_kg)}` : ''}${tC ? `<br>Reached after &#126; ${fmtT(tC)}` : ''}</div></div>`;
           }
           crit += '</div>';
           // one element per piece, so each is a text of its own (Spanish overlay)
-          const extra = [row.note_text, row.progeny.length ? `Progeny: ${row.progeny.join(', ')}` : '', row.source_inconsistency ? `⚠ ${row.source_inconsistency}` : '']
-            .filter(Boolean).map(t => `<span>${UTILS.escapeHtml(t)}</span>`).join(' ');
+          const extra = exemptionRowNotes(row).map(t => `<span>${UTILS.escapeHtml(t)}</span>`).join(' ');
           return (ex.rows.length > 1 ? `<p class="text-sm"><strong>${UTILS.escapeHtml(row.id)}${tag}</strong></p>` : '') + crit +
             (extra ? `<div class="form-hint">${extra}</div>` : '');
         }).join('');
@@ -1187,22 +1201,26 @@
           const tag = row.note ? ` (${row.note})` : '';
           const A0_Bq = r.A0_MBq * 1e6, At_Bq = r.At_MBq * 1e6;
           const atT = ratio => (r.t_h > 0 ? `; t = ${UTILS.fmt(r.t_h)} h: ${UTILS.fmtRatio(ratio)} × value` : '');
-          rows.push([`a) Total activity, ${col(3)}${tag}`, `${UTILS.fmtSig(row.activity_Bq, 1)} Bq; t = 0: ${UTILS.fmtRatio(A0_Bq / row.activity_Bq)} × value${atT(At_Bq / row.activity_Bq)}`]);
+          const massAbove = r.weight_kg && r.weight_kg > 1000;
+          rows.push([`a) Source, total activity, ${col(3)}${tag}`, massAbove
+            ? 'not applicable: mass above 1000 kg — Table B and the CSN values are for moderate quantities (Annex IV B); Annex II A.1.c — Table A1'
+            : `${UTILS.fmtSig(row.activity_Bq, 1)} Bq; t = 0: ${UTILS.fmtRatio(A0_Bq / row.activity_Bq)} × value${atT(At_Bq / row.activity_Bq)}`]);
           if (r.weight_kg && r.weight_kg <= 1000) {
             const c0 = r.A0_MBq * 1e3 / r.weight_kg, ct = r.At_MBq * 1e3 / r.weight_kg;
-            rows.push([`b) Moderate quantity (≤ 1000 kg), ${col(2)}${tag}`, `${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg; t = 0: ${UTILS.fmtRatio(c0 / row.conc_kBq_kg)} × value${atT(ct / row.conc_kBq_kg)}`]);
+            rows.push([`b) Material, moderate quantity (≤ 1000 kg), ${col(2)}${tag}`, `${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg; t = 0: ${UTILS.fmtRatio(c0 / row.conc_kBq_kg)} × value${atT(ct / row.conc_kBq_kg)}`]);
           } else {
-            rows.push([`b) Moderate quantity, ${col(2)}${tag}`, r.weight_kg ? 'not applicable: mass above 1000 kg (Annex II A.1.c — Table A1)' : 'not evaluated: no mass of material entered']);
+            rows.push([`b) Material, moderate quantity, ${col(2)}${tag}`, r.weight_kg ? 'not applicable: mass above 1000 kg (Annex II A.1.c — Table A1)' : 'not evaluated: no mass of material entered']);
           }
-          if (row.progeny.length || row.source_inconsistency) rows.push(['Note', [row.note_text, row.progeny.length ? `progeny ${row.progeny.join(', ')}` : '', row.source_inconsistency].filter(Boolean).join(' ')]);
+          // the same applicability notes as the screen, one row each (K-40 note (1) included)
+          for (const t of exemptionRowNotes(row)) rows.push(['Note', t]);
         }
       }
       sections.push({ heading: ex.status === 'csn'
         ? 'Exemption assessment — RD 1217/2024, CSN values (Annex II A.3.a)'
         : 'Exemption assessment — RD 1217/2024 Annex IV Table B (Annex II A.1 a and b)', rows });
       notes.push(ex.status === 'csn'
-        ? 'Exemption: the CSN values (Annex II A.3.a) of a) total activity and b) activity per unit mass for ≤ 1000 kg are separate criteria, as in Table B, shown for one nuclide; sums over several sources or mixtures are not evaluated.'
-        : 'Exemption: Annex II A.1 criteria a) total activity (column 3) and b) activity per unit mass for ≤ 1000 kg (column 2) are separate criteria, shown for one nuclide; sums over several sources or mixtures are not evaluated.');
+        ? 'Exemption: the CSN values (Annex II A.3.a) of a) total activity of a source and b) activity per unit mass of a material are separate criteria, as in Table B, both for practices with moderate quantities (not more than 1000 kg), shown for one nuclide; sums over several sources or mixtures are not evaluated.'
+        : 'Exemption: Annex II A.1 criteria a) total activity of a source (column 3) and b) activity per unit mass of a material (column 2) are separate criteria, both for practices with moderate quantities (not more than 1000 kg, Annex IV B), shown for one nuclide; sums over several sources or mixtures are not evaluated.');
       sources.push('RD 1217/2024, Anexo IV Tablas A1 y B y Anexos II y III (BOE-A-2024-25205).');
       if (ex.status === 'csn') sources.push('Resolución del Consejo de Seguridad Nuclear de 16 de junio de 2025, valores de exención para Y-88 y Ba-133 (RD 1217/2024, anexo II A.3.a; publicada en la web del CSN).');
     }

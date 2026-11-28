@@ -320,7 +320,7 @@ async function main() {
   const swVersion = (swJs.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
   const appBuild = (read('js/utils.js').match(/APP_BUILD = '([^']+)'/) || [])[1];
   check('service-worker cache version was bumped for this change',
-    swVersion === 'nm-planner-v76');
+    swVersion === 'nm-planner-v77');
   check('report build id (UTILS.APP_BUILD) matches the service-worker cache version',
     Boolean(appBuild) && appBuild === swVersion);
   check('icons exist only in their organized asset directory',
@@ -695,7 +695,7 @@ async function main() {
     !/not in RD 1217\/2024 Table A\.1/.test(decayHtml) && !/Table A\.1/.test(decayHtml));
   check('decay.html evaluates the Table B exemption criteria a) and b) separately, b) only up to 1000 kg',
     /REGULATORY\.exemptionB\(n\.id\)/.test(decayHtml) && /weight_kg > 1000/.test(decayHtml) &&
-    /a\) Total activity/.test(decayHtml) && /b\) Moderate quantity/.test(decayHtml));
+    /a\) Source, total activity/.test(decayHtml) && /b\) Material, moderate quantity/.test(decayHtml));
   check('index.html shows A1, B and e(g) from REGULATORY and no longer labels e(g) as ICRP 107',
     /REGULATORY\.clearanceA1\(id\)/.test(indexHtml2) && /REGULATORY\.exemptionB\(id\)/.test(indexHtml2) &&
     /REGULATORY\.dischargeLevel\(id\)/.test(indexHtml2) && !/Sv\/Bq, ICRP 107/.test(indexHtml2) &&
@@ -1568,7 +1568,8 @@ async function main() {
     check('O-1: Properties and Decay label the CSN values «CSN value» (screen, report, CSV), never «Table B» or «column 2/3»',
       /Exemption ≤ 1000 kg, CSN value/.test(indexHtml) && /b\.status === 'csn'/.test(indexHtml) &&
       /const col = k => \(ex\.status === 'csn' \? 'CSN value' : `column \$\{k\}`\);/.test(decayHtml) &&
-      (decayHtml.match(/\$\{col\([23]\)\}/g) || []).length === 7 && !/column [23]\$\{tag\}/.test(decayHtml) && /CSN Resolution 2025-06-16, not Table B/.test(decayHtml));
+      // 5 since v1.24.0: the screen builds the a) and b) labels once (keyA, keyB), the report three times
+      (decayHtml.match(/\$\{col\([23]\)\}/g) || []).length === 5 && !/column [23]\$\{tag\}/.test(decayHtml) && /CSN Resolution 2025-06-16, not Table B/.test(decayHtml));
     check('O-2 / O-3: e(g) note «kept in force»; f1 is the «> 1 y» column; I-131 ⓘ asks for the administered activity (v1.22.0: no default)',
       /Annex III table a\), kept in force/.test(indexHtml) && reg.ingestion_public_adult.rows.every(r => 'f1_over_1y' in r && !('f1' in r)) &&
       /f1 \(> 1 y\)/.test(indexHtml) && /Administered activity per treatment: enter the facility's value\. For reference, patients usually leave hospital with less than 0\.8 GBq/.test(read('data/effluent-scenarios.json')));
@@ -1741,6 +1742,57 @@ async function main() {
       rowsA.every(r => /Cornejo|Oumano|NCRP 155|RD 1217\/2024|RD 783\/2001|Foro CSN-SEPR-SEFM|A mano/.test(r)) &&
       /node tools\/browser-smoke\.js/.test(acc) && /validate-constants\.js/.test(acc) &&
       /Desviación \+8 %: revisar y justificar/.test(acc) && !/(?:del|el) servicio\b|criterios del área/.test(acc));
+  }
+
+  console.log('Test 39: review of another AI\'s audit of v1.23.1 (v1.24.0)');
+  {
+    // Finding 4: decay modes by the change of Z and A, products without an ICRP 107 record kept
+    const dm = id => I.get(id).decay_modes.map(d => `${d.mode}>${d.daughter}:${d.branching}${d.end_of_chain ? '!' : ''}`).join(' ');
+    check('ICRP 107 index: Kr-85m IT → Kr-85 21.4 % and β⁻ → Rb-85 78.6 % (was «B- → Kr-85 21.4 %»); K-40 both stable branches',
+      dm('Kr-85m') === 'IT>Kr-85:0.214 B->Rb-85:0.786!' && dm('K-40') === 'B->Ca-40:0.8914! EC/B+>Ar-40:0.1086!' &&
+      dm('Lu-177m') === 'IT>Lu-177:0.217 B->Hf-177:0.783!' && dm('Eu-152').includes('B->Gd-152'), `${dm('Kr-85m')} | ${dm('K-40')}`);
+    const allModes = require(path.join(ROOT, 'data/icrp107-index.json')).nuclides;
+    const ends = allModes.flatMap(n => n.decay_modes.filter(d => d.end_of_chain));
+    console.log(`  (index: ${ends.length} end-of-chain branches of ${new Set(allModes.filter(n => n.decay_modes.some(d => d.end_of_chain)).map(n => n.id)).size} parents)`);
+    check('ICRP 107 index: 578 end-of-chain branches, none of them in the index (progeny and Γ unchanged); Mo-99 progeny Tc-99m 0.965',
+      ends.length === 578 && ends.every(d => !I.get(d.daughter)) &&
+      Math.abs(I.progeny('Mo-99').find(m => m.id === 'Tc-99m').fraction - 0.9654) < 5e-4);
+    check('ICRP 107 index: no atomic_mass_u (the original NDX masses are ~1 u high); photon energies at source precision',
+      allModes.every(n => !('atomic_mass_u' in n)) && I.get('Cd-109').photons.some(p => p.energy_keV === 88.0336));
+    check('Dose: representative energy shown to 0.1 keV with the user\'s separator',
+      /const repE = UTILS\.num\(Number\(n\.representative_energy_keV\.toFixed\(1\)\)\)/.test(doseHtml));
+    // Finding 2: exemption notes shared by screen and report; above 1000 kg neither a) nor b)
+    check('Decay: screen and report use the same applicability notes (K-40 note (1) reaches the report)',
+      /const exemptionRowNotes = row =>/.test(decayHtml) && /exemptionRowNotes\(row\)\.map\(t => `<span>/.test(decayHtml) &&
+      /for \(const t of exemptionRowNotes\(row\)\) rows\.push\(\['Note', t\]\)/.test(decayHtml) &&
+      !/if \(row\.progeny\.length \|\| row\.source_inconsistency\) rows\.push/.test(decayHtml));
+    check('Decay: above 1000 kg a) and b) are «not applicable» (Table B and CSN values are for moderate quantities), screen and report',
+      /weight_kg !== null && weight_kg > 1000 \? notApplicable/.test(decayHtml) && /massAbove\s*\n?\s*\? 'not applicable: mass above 1000 kg — Table B and the CSN values/.test(decayHtml) &&
+      /Annex IV B: not more than 1000 kg\); Annex II A\.1\.c applies/.test(decayHtml));
+    // Finding 3: whole-day root of the minimum restriction
+    const x = CG.defaultInput(); x.rate_1m_uSv_h = 5; x.cycles = 1; x.rows.day.days = 1; x.rows.sleep.days = 1;
+    x.category = 'other'; x.manual_criterion_mSv = 1;
+    x.manual_criterion_mSv = CG.evaluate(x).treatment_mSv;    // criterion = dose with exactly 1 d
+    const r1 = CG.evaluate(x);
+    check('Caregiver: a whole-day solution (1 d, root 1.0000000000000018) is adopted as 1 d, not 2',
+      r1.inverse.adopted_d === 1 && Math.abs(r1.inverse.minRestriction_d - 1) < 1e-9, `${r1.inverse.minRestriction_d} → ${r1.inverse.adopted_d}`);
+    x.manual_criterion_mSv *= 0.999;
+    check('Caregiver: a root just above a whole day still rounds up (criterion −0.1 % → 2 d)', CG.evaluate(x).inverse.adopted_d === 2);
+    check('Caregiver: the product-information hint says its periods may count from each administration and differ by contact and person',
+      /may count its periods from each administration/.test(caregiverHtml) && /This app counts from discharge/.test(caregiverHtml));
+    // Finding 5: Effluent Scenario 1 report version and bremsstrahlung bias; sludge density and 5090 t/y
+    const eff39 = JSON.parse(read('data/effluent-scenarios.json'));
+    const s1 = eff39.nuclides.map(n => n.k_ext.s1.report_file);
+    check('Effluent: Scenario 1 coefficients cite the current PHITS report (md ddb2be74…, pdf cdbe22f5…); values unchanged',
+      s1.every(f => f.sha256.startsWith('ddb2be747246') && f.pdf_sha256.startsWith('cdbe22f5386d')) &&
+      eff39.nuclides.find(n => n.id === 'Lu-177').k_ext.s1.value === 2.295e-6 && eff39.meta.version === '2.8.0');
+    check('Effluent: bremsstrahlung stated as a bounded one-sided bias (+0.55 % Lu-177), not «not bounded»',
+      /one-sided bias bounded at \+0\.55 % for Lu-177/.test(effluentHtml) && /\+0 to \+0\.55 % \(Lu-177\)/.test(eff39.scenario1_geometry.note) &&
+      !/not included nor bounded|has not been bounded/.test(effluentHtml + JSON.stringify(eff39)));
+    check('Effluent: density hint says k is for 1200 kg/m³; 5090 t/y is a PRTR transfer of the order of a real declaration, no plant named',
+      /calculated for sludge of 1200 kg\/m³/.test(eff39.parameters.s2.wet_density_kg_m3.hint) &&
+      /waste TRANSFER, not necessarily the plant's total annual production/.test(eff39.parameters.s2.wet_sludge_t_per_y.source) &&
+      !/Buenos Aires|Tenerife|7504/.test(JSON.stringify(eff39)));
   }
 
   console.log(`\n=== SUMMARY ===\nTotal: ${passed} passed, ${failed} failed`);
