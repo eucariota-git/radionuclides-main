@@ -543,18 +543,38 @@
 
     // Apply search filter to DB results
     if (activeSearch) {
-      data = DB.search(activeSearch);
-      if (activeModality !== 'all') data = data.filter(n => n.modality === activeModality);
+      // The modality filter applies to every curated record, whichever way it was
+      // found; extended entries have no modality (the counter says so)
+      const byModality = n => activeModality === 'all' || n.modality === activeModality;
+      const icrpReady = ICRP107 && ICRP107.isReady();
+      const seen = new Set();
+      data = [];
+      const add = n => { if (n && !seen.has(n.id)) { seen.add(n.id); data.push(n); } };
 
-      // If no DB results and we have a search query, try ICRP 107
-      if (data.length === 0 && ICRP107 && ICRP107.isReady()) {
-        const icrpResults = ICRP107.search(activeSearch);
-        // Add ICRP 107 results as synthetic entries (not filtered by modality, no clinical data),
-        // plus identifiers that exist only in the regulatory tables (H-11). An id
-        // with a curated record keeps the curated record: the row, the detail
-        // panel and the CSV describe the same data (audit 2026-12-15, finding 3)
-        data = icrpResults.map(n => DB.getById(n.id) || enrichIcrpNuclide(n))
-          .concat(regulatoryOnlyMatches(activeSearch).map(id => ({ id, symbol: id, _regOnly: true })));
+      // 1. The exact identifier first, from either source: «Tc-99» lists Tc-99
+      //    even though Tc-99m matches it as a substring, and «99Mo» Mo-99
+      //    (verification of v1.25.0, finding 3)
+      const exactId = NUCLIDE_ID.normalize(activeSearch);
+      const exactCurated = DB.getById(exactId);
+      if (exactCurated) { if (byModality(exactCurated)) add(exactCurated); }
+      else if (icrpReady && ICRP107.get(exactId)) add(enrichIcrpNuclide(ICRP107.get(exactId)));
+
+      // 2. Partial curated matches
+      const curated = DB.search(activeSearch).filter(byModality);
+      curated.forEach(add);
+
+      // 3. With no curated match, the ICRP 107 results as synthetic entries (no
+      //    clinical data) plus identifiers that exist only in the regulatory tables
+      //    (H-11). An id with a curated record keeps the curated record (the row,
+      //    the detail panel and the CSV describe the same data) — and only if it
+      //    passes the modality filter (finding 4: Therapy + «18F» showed F-18, PET)
+      if (curated.length === 0 && icrpReady) {
+        for (const n of ICRP107.search(activeSearch)) {
+          const rec = DB.getById(n.id);
+          if (rec) { if (byModality(rec)) add(rec); }
+          else add(enrichIcrpNuclide(n));
+        }
+        regulatoryOnlyMatches(activeSearch).forEach(id => add({ id, symbol: id, _regOnly: true }));
       }
     }
 

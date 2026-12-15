@@ -84,7 +84,7 @@ async function main() {
   check('both printable clearance ratios use fmtRatio', ratioCalls.length === 2,
     `found ${ratioCalls.length}`);
   check('clearance time remains formatted as a time',
-    /Time to reach the Table A1 concentration level[^\n]+UTILS\.fmt\(t_clear_h\)/.test(decayHtml));
+    /Time to reach the Table A1 concentration level[^\n]+UTILS\.fmtTrace\(t_clear_h, 4\)/.test(decayHtml));
   console.log();
 
   const noComments = src => src.replace(/^\s*\/\/.*$/gm, '');
@@ -320,7 +320,7 @@ async function main() {
   const swVersion = (swJs.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
   const appBuild = (read('js/utils.js').match(/APP_BUILD = '([^']+)'/) || [])[1];
   check('service-worker cache version was bumped for this change',
-    swVersion === 'nm-planner-v78');
+    swVersion === 'nm-planner-v79');
   check('report build id (UTILS.APP_BUILD) matches the service-worker cache version',
     Boolean(appBuild) && appBuild === swVersion);
   check('icons exist only in their organized asset directory',
@@ -994,7 +994,7 @@ async function main() {
   check('R-07: curated decay modes use β-/β+/α/EC notation, not ICRP codes',
     nuc.every(n => (n.decay_modes || []).every(m => !['B-', 'B+', 'A', 'ECB+'].includes(m.mode))));
   check('R-08/R-11: no duplicated t = 0 line in Decay; short-distance warning in the Dose result',
-    /\$\{t_h > 0 \? `<br>t = \$\{UTILS\.fmt\(t_h\)\} h: \$\{status\(At_Bq/.test(read('decay.html')) &&
+    /\$\{t_h > 0 \? `<br>t = \$\{UTILS\.fmtTrace\(t_h\)\} h: \$\{status\(At_Bq/.test(read('decay.html')) &&
     /const distWarning = d_m < 0\.25/.test(doseHtml));
   check('v1.12.2: Effluent and Caregiver Method collapsible (details > summary.card-title), visible marker, links open them',
     /<details id="methodDetails">\s*<summary class="card-title"><span class="ico ico-book" aria-hidden="true"><\/span> Method/.test(effluentHtml) &&
@@ -1840,8 +1840,9 @@ async function main() {
 
     // Finding 3: Properties keeps one record per id; the CSV reads regulatory values by row
     const indexHtml40 = read('index.html');
+    // (v1.25.1: the same rule, written as a loop that also keeps the modality filter — Test 41)
     check('Properties: an ICRP 107 fallback hit with a curated record shows the curated record',
-      /icrpResults\.map\(n => DB\.getById\(n\.id\) \|\| enrichIcrpNuclide\(n\)\)/.test(indexHtml40));
+      /const rec = DB\.getById\(n\.id\);\s*if \(rec\) \{ if \(byModality\(rec\)\) add\(rec\); \}\s*else add\(enrichIcrpNuclide\(n\)\);/.test(indexHtml40));
     check('Properties CSV: A1, discharge level and e(g) of non-curated rows from REGULATORY, decided by the row (no «!DB.getById» guard)',
       /const curatedRow = n => !n\._icrp107 && !n\._regOnly;/.test(indexHtml40) && /const ingestionOf = n =>/.test(indexHtml40) &&
       !/c\.status === 'listed' && !DB\.getById\(n\.id\)/.test(indexHtml40) && !/if \(DB\.getById\(n\.id\)\) return '';/.test(indexHtml40));
@@ -1876,6 +1877,42 @@ async function main() {
       /if \(!input\.nuclides\.some\(n => n\.include\)\) \{\s*throw Object\.assign\(new RangeError\('No nuclide included: include at least one nuclide in the source term\.'\)/.test(effluentHtml) &&
       /textContent = '—';[\s\S]{0,200}tankStatus'\)\.textContent = '';\s*last = null;/.test(effluentHtml) &&
       /'No nuclide included: include at least one nuclide in the source term\.': 'Ningún nucleido incluido/.test(read('js/i18n-es.js')));
+  }
+
+  console.log();
+  console.log('Test 41: verification of v1.25.0 (v1.25.1)');
+  {
+    // Isomer letter in any capitalisation when the suffix has three letters
+    const N = ctx.NUCLIDE_ID;
+    const norm = { '99MTC': 'Tc-99m', '99mtc': 'Tc-99m', '137MBA': 'Ba-137m', '86mY': 'Y-86m', '99Tc': 'Tc-99', '99Mo': 'Mo-99' };
+    const bad = Object.entries(norm).filter(([q, id]) => N.normalize(q) !== id).map(([q]) => `${q}→${N.normalize(q)}`);
+    check('NUCLIDE_ID: 99MTC → Tc-99m (no rows in v1.25.0), 137MBA → Ba-137m; 86mY, 99Tc, 99Mo unchanged', bad.length === 0, bad.join(', '));
+    // Finding 3: exact identifiers found by a substring of a curated entry
+    const D41 = vm.runInContext('DB', pctx);
+    const exact = ['Tc-99', 'Mo-99', 'At-217', 'Bi-213', 'Fr-221', 'Pb-209', 'Po-213', 'Tl-209', 'Bi-211', 'Pb-211', 'Po-215', 'Rn-219', 'Tl-207', 'Rh-103m'];
+    const firstOf = q => (D41.suggest(q)[0] || {}).id;
+    const miss = [...exact.map(id => [id, id]), ['99Tc', 'Tc-99'], ['99Mo', 'Mo-99']].filter(([q, id]) => firstOf(q) !== id);
+    check('DB.suggest: the 14 exact ids hidden in Properties (Tc-99, Mo-99, the Ra-223/Ac-225 progeny, Rh-103m) and 99Tc/99Mo come first',
+      miss.length === 0, miss.map(([q]) => `${q}→${firstOf(q)}`).join(', '));
+    const indexHtml41 = read('index.html');
+    check('Properties: exact identifier first from either source; curated partial matches; ICRP 107 fallback keeps the modality filter for curated records',
+      /const exactId = NUCLIDE_ID\.normalize\(activeSearch\);/.test(indexHtml41) &&
+      /if \(exactCurated\) \{ if \(byModality\(exactCurated\)\) add\(exactCurated\); \}/.test(indexHtml41) &&
+      /if \(rec\) \{ if \(byModality\(rec\)\) add\(rec\); \}/.test(indexHtml41) &&
+      !/icrpResults\.map\(n => DB\.getById\(n\.id\) \|\| enrichIcrpNuclide\(n\)\)/.test(indexHtml41));
+    // Finding 1: nothing of the previous nuclide outside the results card
+    check('Dose: editing the nuclide box also refreshes the HVL box, the Y-90 note and the progeny selector',
+      /if \(liveReady\) calculate\(\);[\s\S]{0,400}updateShieldingAvailability\(null\);\s*updateProgenyControl\(null\);\s*updateHvlInfo\(\);\s*showDropdown\(DB\.suggest\(q\)\)/.test(doseHtml));
+    // Findings 2 and 5: no time and no patient transmission rounded by fmt()
+    const fmtTime = decayHtml.match(/UTILS\.fmt\(\s*(r\.)?(t_h|t_clear_h|tTarget_h|tT|s|h)\b[^)]*\)/g) || [];
+    check('Decay: no time through UTILS.fmt (the A1 status read «t = 1.0 h» for 1.04 h); computed crossing and target times to 4 significant figures',
+      fmtTime.length === 0 && (decayHtml.match(/fmtTrace\(t_clear_h(\/24)?, 4\)/g) || []).length >= 2 && /const fmtT = h => [^\n]*fmtTrace\(h, 4\)/.test(decayHtml),
+      fmtTime.join(' '));
+    check('Decay report: specific activity read against the A1 level with fmtRatio', /UTILS\.fmtRatio\(specAt, clearLevel\)/.test(decayHtml) && /UTILS\.fmtRatio\(specA0, clearLevel\)/.test(decayHtml));
+    check('Dose: patient transmission as entered (1.04 % printed «1.0%»): no UTILS.fmt(patientTx…) left',
+      !/UTILS\.fmt\(\s*(r\.)?patientTx/.test(doseHtml) && (doseHtml.match(/UTILS\.fmtTrace\((r\.)?patientTx ?\* ?100\)/g) || []).length === 3);
+    check('Acceptance sheet A4: the unrounded first HVL written as computed (0,24276 mm, +3,7 %)',
+      read('docs/ACCEPTANCE_TEST.md').includes('0,24276 mm') && !read('docs/ACCEPTANCE_TEST.md').includes('0,2428 mm'));
   }
 
   console.log(`\n=== SUMMARY ===\nTotal: ${passed} passed, ${failed} failed`);

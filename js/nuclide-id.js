@@ -28,14 +28,16 @@ const NUCLIDE_ID = (() => {
     // Mass first: 177Lu, 99mTc, 86mY. A lowercase m/n right after the mass,
     // followed by an uppercase element symbol, is the isomer letter: «86mY» is
     // Y-86m (it was read as the element «My», audit 2026-12-15, finding 1).
-    // An all-lowercase or all-uppercase suffix keeps the old rule (3+ letters:
-    // the first is the isomer letter, «99mtc» → Tc-99m).
+    // Three letters are always isomer letter + two-letter symbol (no element
+    // symbol has three letters), in any capitalisation: «99mtc», «99MTC» →
+    // Tc-99m (verification of v1.25.0). Two upper-case letters («86MY») stay
+    // ambiguous and are read as a symbol.
     const massFirst = clean.match(/^(\d+)([A-Za-z]+)$/);
     if (massFirst) {
       let mass = massFirst[1];
       let suffix = massFirst[2];
       const isomerCased = /^[mn][A-Z][a-z]?$/.test(suffix);
-      if (isomerCased || (suffix.length > 2 && suffix[0] === suffix[0].toLowerCase())) {
+      if (isomerCased || /^[mn][a-z]{2}$/i.test(suffix)) {
         mass += suffix[0].toLowerCase();
         suffix = suffix.slice(1);
       }

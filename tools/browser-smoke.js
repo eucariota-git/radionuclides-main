@@ -960,6 +960,86 @@ async function main() {
       await pageChecks('effluent no nuclide ES');
       await ev(`document.getElementById('langToggle').click()`); await sleep(200);
     });
+    await guard('Verification of v1.25.0 (v1.25.1): Dose shielding box, Decay times, Properties exact ids and modality, patient Tx', async () => {
+      const typeIn = (sel, v) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)};
+        e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      const rowIds = `[...document.querySelectorAll('#nuclideBody tr[data-id]')].map(tr => tr.dataset.id)`;
+      // Finding 3: Properties lists the exact identifier first (14 ids were missing; 99Tc/99Mo regressed in v1.25.0)
+      await open('index.html', 1280);
+      const exact = ['Tc-99', 'Mo-99', 'At-217', 'Bi-213', 'Fr-221', 'Pb-209', 'Po-213', 'Tl-209', 'Bi-211', 'Pb-211', 'Po-215', 'Rn-219', 'Tl-207', 'Rh-103m'];
+      const wrong = [];
+      for (const [q, id] of [...exact.map(id => [id, id]), ['99Tc', 'Tc-99'], ['99Mo', 'Mo-99'], ['99MTC', 'Tc-99m']]) {
+        await typeIn('#searchInput', q); await sleep(120);
+        const rows = await ev(rowIds);
+        if (rows[0] !== id) wrong.push(`${q}→${rows.slice(0, 3).join(' ')}`);
+      }
+      check('properties: the 14 exact ids, 99Tc, 99Mo and 99MTC list the requested nuclide first', wrong.length === 0, wrong.slice(0, 6).join(' | '));
+      await typeIn('#searchInput', 'Tc-99'); await sleep(150);
+      await ev(`document.getElementById('btnExportCsv').click()`); await sleep(150);
+      const csvTc = await ev(`window.__csvBlob.text()`);
+      check('properties «Tc-99» CSV: the Tc-99 row is exported, with Tc-99m and Mo-99+Tc-99m after it',
+        /^"Tc-99",/m.test(csvTc) && /^"Tc-99m",/m.test(csvTc) && csvTc.split('\r\n')[1].startsWith('"Tc-99",'), csvTc.split('\r\n').slice(1).map(l => l.split(',')[0]).join(' '));
+      // Finding 4: the modality filter holds for curated records found through the exact id or the ICRP 107 fallback
+      const modal = [];
+      for (const [mod, q, absent] of [['therapy', '18F', 'F-18'], ['PET', '131I', 'I-131'], ['therapy', 'F-18', 'F-18'], ['SPECT', 'Lu177', 'Lu-177']]) {
+        await ev(`document.querySelector('.filter-btn[data-modality="${mod}"]').click()`);
+        await typeIn('#searchInput', q); await sleep(150);
+        const rows = await ev(rowIds);
+        await ev(`document.getElementById('btnExportCsv').click()`); await sleep(100);
+        const csv = await ev(`window.__csvBlob.text()`);
+        if (rows.includes(absent) || new RegExp(`^"${absent}",`, 'm').test(csv)) modal.push(`${mod}+${q}: ${rows.join(' ')}`);
+      }
+      check('properties: Therapy + 18F, PET + 131I, Therapy + F-18, SPECT + Lu177 show and export no curated record of another modality', modal.length === 0, modal.join(' | '));
+      await ev(`document.querySelector('.filter-btn[data-modality="therapy"]').click()`);
+      await typeIn('#searchInput', 'Lu177'); await sleep(150);
+      check('properties: Therapy + Lu177 still lists Lu-177', (await ev(rowIds))[0] === 'Lu-177');
+      await ev(`document.querySelector('.filter-btn[data-modality="all"]').click()`);
+      await pageChecks('properties exact ids and modality');
+
+      // Finding 1: Dose — nothing of the previous nuclide outside the results card
+      await open('dose.html?id=Tc-99m', 1280);
+      await ev(`(() => { const s = (i, v, t) => { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event(t, { bubbles: true })); };
+        s('shieldMaterial', 'Pb', 'change'); s('shieldThickness', '2', 'input'); s('shieldUnit', 'mm', 'change'); s('distance', '0.5', 'input'); })()`); await sleep(500);
+      const hvlBefore = await text('#hvlInfo');
+      await typeIn('#nuclideSearch', 'I-131'); await sleep(300);
+      await ev(`document.body.click()`); await sleep(200);
+      const hvlHidden = await ev(`document.getElementById('hvlInfo').classList.contains('hidden')`);
+      await ev(`document.getElementById('nuclideSearch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(400);
+      const hvlBack = await ev(`({ hidden: document.getElementById('hvlInfo').classList.contains('hidden'), t: document.getElementById('hvlInfo').textContent })`);
+      check('dose Tc-99m, Pb 2 mm: «Transmission = 0.56%»; typing I-131 hides the box; Escape brings it back',
+        /Transmission = 0\.56%/.test(hvlBefore) && hvlHidden && !hvlBack.hidden && /Transmission = 0\.56%/.test(hvlBack.t), JSON.stringify({ hvlHidden, back: hvlBack.t.slice(0, 80) }));
+      await open('dose.html?id=Y-90', 1280);
+      const y90Before = await ev(`!document.getElementById('y90ShieldNote').classList.contains('hidden')`);
+      await typeIn('#nuclideSearch', 'Lu-1'); await sleep(300);
+      const y90After = await ev(`({ note: document.getElementById('y90ShieldNote').classList.contains('hidden'), mat: document.getElementById('shieldMaterial').disabled })`);
+      check('dose Y-90: typing another name hides the Y-90 shielding note and re-enables the shield fields', y90Before && y90After.note && !y90After.mat, JSON.stringify(y90After));
+      await open('dose.html?id=Ge-68', 1280);
+      await typeIn('#nuclideSearch', 'Lu-1'); await sleep(300);
+      check('dose Ge-68: typing another name hides the progeny selector', await ev(`document.getElementById('progenyGroup').classList.contains('hidden')`));
+      // Finding 5: patient transmission as entered
+      await open('dose.html?id=I-131', 1280);
+      await typeIn('#patientTx', '1.04'); await typeIn('#expTime', '1.04'); await sleep(400);
+      await ev(`document.getElementById('btnPrintDose').click()`); await sleep(300);
+      const repTx = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+      const screenTx = (await text('#resultsCard')).replace(/\s+/g, ' ');
+      check('dose: patient transmission 1.04 % shown as «1.04%» in the report and on screen (v1.25.0: «1.0%»)',
+        /transmission 1\.04%/.test(repTx) && /patient Tx = 1\.04%/.test(screenTx),(repTx.match(/transmission [^ ]+/) || [''])[0]);
+
+      // Finding 2: Decay — F-18, 14.72 kBq in 1 kg at 1.04 h: the time is never shown as 1.0 h
+      await open('decay.html?id=F-18', 1280);
+      await ev(`(() => { const s = (i, v) => { document.getElementById(i).value = v; };
+        s('A0', '0.01472'); s('A0unit', 'MBq'); s('elapsed', '1.04'); s('elapsedUnit', 'h'); s('vialWeight', '1'); s('vialWeightUnit', 'kg');
+        document.getElementById('vialWeightUnit').dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(600);
+      const scr = (await text('#resultsCard')).replace(/\s+/g, ' ');
+      await ev(`document.getElementById('btnPrintDecay').click()`); await sleep(300);
+      const rep = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+      const tableT = await ev(`[...document.querySelectorAll('#decayTableBody tr td:nth-child(2)')].map(td => td.textContent.trim())`);
+      check('decay F-18 1.04 h: «Status at t = 1.04 h» on screen and in the report, no «t = 1.0 h»; crossing ≈ 1.02 h; table rows 1 and 1.04',
+        /Status at t = 1\.04 h/.test(scr) && /Status at t = 1\.04 h/.test(rep) && !/t = 1\.0 h/.test(scr + rep) &&
+        /≈ 1\.02 h/.test(rep) && tableT.includes('1') && tableT.includes('1.04'),
+        JSON.stringify({ tableT, cross: (rep.match(/Time to reach the Table A1 concentration level[^A-Z]{0,30}/) || [''])[0] }));
+      await pageChecks('decay F-18 1.04 h');
+    });
     await guard('Version in the footer (v1.21.0)', async () => {
       for (const pg of ['index.html', 'decay.html?id=Lu-177', 'dose.html?id=Lu-177', 'effluent.html', 'caregiver.html', 'about.html']) {
         await open(pg, 390);

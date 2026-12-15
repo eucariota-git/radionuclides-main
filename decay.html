@@ -605,7 +605,7 @@
       <div class="result-box">
         <div class="result-label">Elapsed</div>
         <div class="result-value">${UTILS.fmtTrace(t_h)} h</div>
-        <div class="result-unit">${UTILS.fmt(t_h / 24)} d &nbsp;|&nbsp; ${UTILS.fmt(t_h / T_half_h)} T&#189;</div>
+        <div class="result-unit">${UTILS.fmtTrace(t_h / 24, 4)} d &nbsp;|&nbsp; ${UTILS.fmtTrace(t_h / T_half_h, 4)} T&#189;</div>
       </div>
       <div class="result-box">
         <div class="result-label">Activity lost</div>
@@ -632,8 +632,8 @@
         inv.innerHTML = `
           <div class="alert alert-success">
             <strong>Time to reach ${UTILS.num(AtgtRaw)} ${AtgtUnit}:</strong>
-            ${UTILS.fmt(tTarget_h)} h = ${UTILS.fmt(tTarget_h / 24)} d
-            = ${UTILS.fmt(tTarget_h / T_half_h)} T&#189;</div>`;
+            ${UTILS.fmtTrace(tTarget_h, 4)} h = ${UTILS.fmtTrace(tTarget_h / 24, 4)} d
+            = ${UTILS.fmtTrace(tTarget_h / T_half_h, 4)} T&#189;</div>`;
         if (refDt) {
           const d = new Date(new Date(refDt).getTime() + tTarget_h * 3.6e6);
           const dateEl = document.createElement('span');
@@ -831,7 +831,9 @@
       // The requested time is in `steps` as the same number: exact match (a
       // 0.001 h tolerance also lit t = 0 for sub-second times, finding 5)
       const highlight = s === t_h ? 'style="font-weight:700;background:var(--green-100)"' : '';
-      let timeLabel = UTILS.fmt(s) + ' h';
+      // Same precision as the requested time: 1.00 h and 1.04 h are two rows,
+      // not two «1.0» (verification of v1.25.0, finding 2)
+      let timeLabel = UTILS.fmtTrace(s) + ' h';
       if (refDt2) {
         const d = new Date(new Date(refDt2).getTime() + s * 3.6e6);
         timeLabel = UTILS.formatDate(d);
@@ -841,14 +843,14 @@
         const conc = A_kBq / weight_kg;
         return `<tr ${highlight}>
           <td>${timeLabel}</td>
-          <td class="num">${UTILS.fmt(s)}</td>
+          <td class="num">${UTILS.fmtTrace(s)}</td>
           <td class="num">${fmtVal(conc)}</td>
           <td class="num">${UTILS.fmt(A / A0_MBq * 100)}%</td>
         </tr>`;
       } else {
         return `<tr ${highlight}>
           <td>${timeLabel}</td>
-          <td class="num">${UTILS.fmt(s)}</td>
+          <td class="num">${UTILS.fmtTrace(s)}</td>
           <td class="num">${fmtVal(A)}</td>
           <td class="num">${fmtVal(CALC.convertActivity(A,'MBq','mCi'))}</td>
           <td class="num">${UTILS.fmt(A / A0_MBq * 100)}%</td>
@@ -970,7 +972,7 @@
             <div class="prop-val">${fmtSpec(specA0)}</div>
           </div>
           <div class="prop-item">
-            <div class="prop-key">A(t) / mass (t = ${UTILS.fmt(t_h)} h)</div>
+            <div class="prop-key">A(t) / mass (t = ${UTILS.fmtTrace(t_h)} h)</div>
             <div class="prop-val">${fmtSpec(specAt)}</div>
           </div>`;
 
@@ -993,10 +995,12 @@
           const t_clear_h = (T_half_h / Math.LN2) * Math.log(specA0 / clearLevel);
           if (t_clear_h > 0) {
             let tDisp;
-            if (t_clear_h >= 8760) tDisp = `${UTILS.fmt(t_clear_h/8760)} y`;
-            else if (t_clear_h >= 24) tDisp = `${UTILS.fmt(t_clear_h/24)} d`;
-            else if (t_clear_h >= 1) tDisp = `${UTILS.fmt(t_clear_h)} h`;
-            else tDisp = `${UTILS.fmt(t_clear_h*60)} min`;
+            // 4 significant figures: the crossing must be told apart from the
+            // times around it (F-18: 1.02 h between 1.00 and 1.04 h, finding 2)
+            if (t_clear_h >= 8760) tDisp = `${UTILS.fmtTrace(t_clear_h/8760, 4)} y`;
+            else if (t_clear_h >= 24) tDisp = `${UTILS.fmtTrace(t_clear_h/24, 4)} d`;
+            else if (t_clear_h >= 1) tDisp = `${UTILS.fmtTrace(t_clear_h, 4)} h`;
+            else tDisp = `${UTILS.fmtTrace(t_clear_h*60, 4)} min`;
             const refDtClear = refDt;
             tClearItemHtml = `
           <div class="prop-item">
@@ -1029,7 +1033,7 @@
             <div class="prop-note">${UTILS.fmtRatio(ratio0)} &times; Table A1 level</div>
           </div>
           ${t_h > 0 ? `<div class="prop-item">
-            <div class="prop-key">Status at t = ${UTILS.fmt(t_h)} h</div>
+            <div class="prop-key">Status at t = ${UTILS.fmtTrace(t_h)} h</div>
             <div class="prop-val" style="color:${clsT};">${belowT ? '&#10003; At or below the individual level' : '&#9888; Above the individual level'}</div>
             <div class="prop-note">${UTILS.fmtRatio(ratioT)} &times; Table A1 level</div>
           </div>` : ''}
@@ -1058,7 +1062,7 @@
       const ex = REGULATORY.exemptionB(n.id);
       const tReach = (start, limit) => (start > limit && T_half_h > 0 && isFinite(T_half_h))
         ? (T_half_h / Math.LN2) * Math.log(start / limit) : null;
-      const fmtT = h => h === null ? '' : h >= 8760 ? `${UTILS.fmt(h / 8760)} y` : h >= 24 ? `${UTILS.fmt(h / 24)} d` : h >= 1 ? `${UTILS.fmt(h)} h` : `${UTILS.fmt(h * 60)} min`;
+      const fmtT = h => h === null ? '' : h >= 8760 ? `${UTILS.fmtTrace(h / 8760, 4)} y` : h >= 24 ? `${UTILS.fmtTrace(h / 24, 4)} d` : h >= 1 ? `${UTILS.fmtTrace(h, 4)} h` : `${UTILS.fmtTrace(h * 60, 4)} min`;
       const status = (val, lim) => {
         const ok = val <= lim;
         return `<span style="color:${ok ? 'var(--green-700)' : 'var(--danger)'};">${ok ? '&#10003; Not above' : '&#9888; Above'}</span> (${UTILS.fmtRatio(val / lim)} &times; value)`;
@@ -1084,7 +1088,7 @@
           let crit = `<div class="prop-grid">
             <div class="prop-item">${keyA}${weight_kg !== null && weight_kg > 1000 ? notApplicable : `
               <div class="prop-val">${UTILS.fmtSig(row.activity_Bq, 1)} Bq</div>
-              <div class="prop-note">t = 0: ${status(A0_Bq, row.activity_Bq)}${t_h > 0 ? `<br>t = ${UTILS.fmt(t_h)} h: ${status(At_Bq, row.activity_Bq)}` : ''}${tA ? `<br>Reached after &#126; ${fmtT(tA)}` : ''}</div>`}</div>`;
+              <div class="prop-note">t = 0: ${status(A0_Bq, row.activity_Bq)}${t_h > 0 ? `<br>t = ${UTILS.fmtTrace(t_h)} h: ${status(At_Bq, row.activity_Bq)}` : ''}${tA ? `<br>Reached after &#126; ${fmtT(tA)}` : ''}</div>`}</div>`;
           if (weight_kg === null) {
             crit += `<div class="prop-item">${keyB}
               <div class="prop-val">${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg</div>
@@ -1096,7 +1100,7 @@
             const tC = tReach(c0, row.conc_kBq_kg);
             crit += `<div class="prop-item">${keyB}
               <div class="prop-val">${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg</div>
-              <div class="prop-note">t = 0: ${status(c0, row.conc_kBq_kg)}${t_h > 0 ? `<br>t = ${UTILS.fmt(t_h)} h: ${status(ct, row.conc_kBq_kg)}` : ''}${tC ? `<br>Reached after &#126; ${fmtT(tC)}` : ''}</div></div>`;
+              <div class="prop-note">t = 0: ${status(c0, row.conc_kBq_kg)}${t_h > 0 ? `<br>t = ${UTILS.fmtTrace(t_h)} h: ${status(ct, row.conc_kBq_kg)}` : ''}${tC ? `<br>Reached after &#126; ${fmtT(tC)}` : ''}</div></div>`;
           }
           crit += '</div>';
           // one element per piece, so each is a text of its own (Spanish overlay)
@@ -1173,7 +1177,7 @@
       const tT = tState === 'zero' ? Infinity : CALC.timeToActivity(r.A0_MBq, Atgt_MBq, r.T_half_h);
       results.push([`Time to reach ${UTILS.num(r.AtgtRaw)} ${r.AtgtUnit}`,
         tState !== 'below' ? TARGET_TEXT[tState]
-          : isFinite(tT) ? `${UTILS.fmt(tT)} h = ${UTILS.fmt(tT / 24)} d = ${UTILS.fmt(tT / r.T_half_h)} T½` : 'not calculable']);
+          : isFinite(tT) ? `${UTILS.fmtTrace(tT, 4)} h = ${UTILS.fmtTrace(tT / 24, 4)} d = ${UTILS.fmtTrace(tT / r.T_half_h, 4)} T½` : 'not calculable']);
     }
 
     const sections = [
@@ -1189,10 +1193,13 @@
       const specAt = CALC.convertActivity(r.At_MBq, 'MBq', 'kBq') / r.weight_kg;
       const rows = [
         ['Mass of material assessed', `${UTILS.num(r.vialWeightRaw)} ${r.vialWeightUnit} (${UTILS.fmt(r.weight_kg)} kg) — mass basis as entered by the user; the app does not record whether the container is included`],
-        ['Specific activity at t = 0', `${UTILS.fmt(specA0)} kBq/kg`],
+        // Read against the A1 level when there is one: fmtRatio keeps the value on
+        // its side of the level (fmt printed 10.04 as «10.0» next to ABOVE)
+        ['Specific activity at t = 0', `${clearLevel !== null ? UTILS.fmtRatio(specA0, clearLevel) : UTILS.fmt(specA0)} kBq/kg`],
       ];
-      // the «at t» rows only when a time was entered (t = 0 would repeat the row above)
-      if (r.t_h > 0) rows.push([`Specific activity at t = ${UTILS.fmt(r.t_h)} h`, `${UTILS.fmt(specAt)} kBq/kg`]);
+      // the «at t» rows only when a time was entered (t = 0 would repeat the row above);
+      // the time with the precision of the input (finding 2: 1.04 h printed «1.0 h»)
+      if (r.t_h > 0) rows.push([`Specific activity at t = ${UTILS.fmtTrace(r.t_h)} h`, `${clearLevel !== null ? UTILS.fmtRatio(specAt, clearLevel) : UTILS.fmt(specAt)} kBq/kg`]);
       const clrR = clearanceOf(r.n);
       if (clearLevel === null) {
         rows.push(['Clearance level (Table A1)', `${clrR.id}: ${clrR.text}${clrR.natural_text ? ' ' + clrR.natural_text : ''}`]);
@@ -1200,10 +1207,10 @@
         const rowA1 = clrR.rows[0];
         rows.push(['Clearance level (Table A1)', `${UTILS.fmtSig(clearLevel, 1)} kBq/kg (${clrR.id}${rowA1.note ? `, note (${rowA1.note}); progeny ${rowA1.progeny.join(', ') || 'none listed'}` : ''})${rowA1.source_inconsistency ? ' — ' + rowA1.source_inconsistency : ''}`]);
         rows.push(['Status at t = 0', `${specA0 <= clearLevel ? 'AT OR BELOW' : 'ABOVE'} the individual Table A1 level (${UTILS.fmtRatio(specA0 / clearLevel)} × level)`]);
-        if (r.t_h > 0) rows.push([`Status at t = ${UTILS.fmt(r.t_h)} h`, `${specAt <= clearLevel ? 'AT OR BELOW' : 'ABOVE'} the individual Table A1 level (${UTILS.fmtRatio(specAt / clearLevel)} × level)`]);
+        if (r.t_h > 0) rows.push([`Status at t = ${UTILS.fmtTrace(r.t_h)} h`, `${specAt <= clearLevel ? 'AT OR BELOW' : 'ABOVE'} the individual Table A1 level (${UTILS.fmtRatio(specAt / clearLevel)} × level)`]);
         if (specA0 > clearLevel) {
           const t_clear_h = (r.T_half_h / Math.LN2) * Math.log(specA0 / clearLevel);
-          rows.push(['Time to reach the Table A1 concentration level', `≈ ${UTILS.fmt(t_clear_h)} h = ${UTILS.fmt(t_clear_h / 24)} d`]);
+          rows.push(['Time to reach the Table A1 concentration level', `≈ ${UTILS.fmtTrace(t_clear_h, 4)} h = ${UTILS.fmtTrace(t_clear_h / 24, 4)} d`]);
         }
       }
       sections.push({ heading: 'Clearance assessment — RD 1217/2024 Annex IV Table A1', rows });
@@ -1220,7 +1227,7 @@
         for (const row of ex.rows) {
           const tag = row.note ? ` (${row.note})` : '';
           const A0_Bq = r.A0_MBq * 1e6, At_Bq = r.At_MBq * 1e6;
-          const atT = ratio => (r.t_h > 0 ? `; t = ${UTILS.fmt(r.t_h)} h: ${UTILS.fmtRatio(ratio)} × value` : '');
+          const atT = ratio => (r.t_h > 0 ? `; t = ${UTILS.fmtTrace(r.t_h)} h: ${UTILS.fmtRatio(ratio)} × value` : '');
           const massAbove = r.weight_kg && r.weight_kg > 1000;
           rows.push([`a) Source, total activity, ${col(3)}${tag}`, massAbove
             ? 'not applicable: mass above 1000 kg — Table B and the CSN values are for moderate quantities (Annex IV B); Annex II A.1.c — Table A1'

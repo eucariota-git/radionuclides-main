@@ -453,6 +453,12 @@
     hiddenSelect.value = '';
     selectedNuclide = null;
     if (liveReady) calculate();
+    // The blocks outside the results card also describe the nuclide: the HVL /
+    // transmission box, the Y-90 note and the progeny selector (a Tc-99m 0.56 %
+    // stayed visible with «I-131» typed, verification of v1.25.0, finding 1)
+    updateShieldingAvailability(null);
+    updateProgenyControl(null);
+    updateHvlInfo();
     showDropdown(DB.suggest(q));
   };
 
@@ -721,7 +727,7 @@
     notes.push('H*(10) and H\'(0.07) are area-monitoring quantities. These operational-quantity estimates do not establish compliance. Apply the dose-assessment and monitoring methods required for the exposure situation. ' +
       (r.isY90 ? 'No limit screening is made for this experimental scenario.' : 'The limit screening in this report is indicative only.'));
     if (r.n._icrp107) notes.push('ICRP 107 extended entry: constants computed automatically, NOT manually validated. Verify against primary sources before regulatory use.');
-    if (r.patientTx !== undefined && r.patientTx < 1) notes.push(`Patient attenuation applied: transmission ${UTILS.fmt(r.patientTx * 100)}%.`);
+    if (r.patientTx !== undefined && r.patientTx < 1) notes.push(`Patient attenuation applied: transmission ${UTILS.fmtTrace(r.patientTx * 100)}%.`);
     if (r.shieldWarnings && r.shieldWarnings.length) notes.push('⚠ Shielding out of tabulated range: ' + r.shieldWarnings.join('; ') + '. Values at the table edge are used; accuracy outside the tables is not established.');
 
     // Only the sources the calculation actually used (audit 2026-07-16, H-06;
@@ -1226,7 +1232,7 @@
     document.getElementById('nuclideInfo').innerHTML =
       `<strong>${UTILS.escapeHtml(n.symbol)} — ${UTILS.escapeHtml(n.name)}</strong> ${sourceTag}${progenyTag} &nbsp;|&nbsp; T&#189; = ${UTILS.escapeHtml(UTILS.dec(n.half_life_display))} &nbsp;|&nbsp;
        A&#8320; = ${UTILS.num(A0raw)} ${A0unit} (${UTILS.fmt(A0_GBq)} GBq) &nbsp;|&nbsp;
-       d = ${UTILS.num(Number(d_m.toPrecision(4)))} m &nbsp;|&nbsp; t = ${UTILS.fmtTrace(t_h)} h/admin &nbsp;|&nbsp; n = ${nAdmin} admin/y &nbsp;|&nbsp; patient Tx = ${UTILS.fmt(patientTx*100)}% &nbsp;|&nbsp;`
+       d = ${UTILS.num(Number(d_m.toPrecision(4)))} m &nbsp;|&nbsp; t = ${UTILS.fmtTrace(t_h)} h/admin &nbsp;|&nbsp; n = ${nAdmin} admin/y &nbsp;|&nbsp; patient Tx = ${UTILS.fmtTrace(patientTx*100)}% &nbsp;|&nbsp;`
        + (n.representative_energy_keV ? `` : '') + energyWarning +
        `&#915;<sup>H*(10)</sup> = ${UTILS.fmtSig(gammaWB, 3)} &nbsp;|&nbsp; ${useH007
          ? `&#915;<sup>H'(0.07)</sup> = ${UTILS.fmtSig(gammaExt, 3)}`
@@ -1331,7 +1337,7 @@
                       <div class="prop-note">Attenuation factor: ${UTILS.fmt(1/T007)}</div>` : ''}
         </div>
         <div class="prop-item"><div class="prop-key">Thickness / first HVL</div><div class="prop-val">${UTILS.fmt(thick / hvl_cm)}</div><div class="prop-note">Not the number of halvings: use the transmission</div></div>
-        <div class="prop-item"><div class="prop-key">Transmission through the patient</div><div class="prop-val">${UTILS.fmt(patientTx * 100)}%</div><div class="prop-note">${patientTx < 1 ? 'Patient attenuation applied' : 'No patient attenuation'}</div></div>
+        <div class="prop-item"><div class="prop-key">Transmission through the patient</div><div class="prop-val">${UTILS.fmtTrace(patientTx * 100)}%</div><div class="prop-note">${patientTx < 1 ? 'Patient attenuation applied' : 'No patient attenuation'}</div></div>
       `;
 
       // Out-of-range warning for the narrow-beam models (Archer has its own
