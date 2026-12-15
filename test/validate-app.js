@@ -320,7 +320,7 @@ async function main() {
   const swVersion = (swJs.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
   const appBuild = (read('js/utils.js').match(/APP_BUILD = '([^']+)'/) || [])[1];
   check('service-worker cache version was bumped for this change',
-    swVersion === 'nm-planner-v77');
+    swVersion === 'nm-planner-v78');
   check('report build id (UTILS.APP_BUILD) matches the service-worker cache version',
     Boolean(appBuild) && appBuild === swVersion);
   check('icons exist only in their organized asset directory',
@@ -1793,6 +1793,89 @@ async function main() {
       /calculated for sludge of 1200 kg\/m³/.test(eff39.parameters.s2.wet_density_kg_m3.hint) &&
       /waste TRANSFER, not necessarily the plant's total annual production/.test(eff39.parameters.s2.wet_sludge_t_per_y.source) &&
       !/Buenos Aires|Tenerife|7504/.test(JSON.stringify(eff39)));
+  }
+
+  console.log();
+  console.log('Test 40: review of another AI\'s audit of v1.24.0 (v1.25.0)');
+  {
+    // Finding 1: isomer letter after the mass, one ordered suggestion list
+    const N = ctx.NUCLIDE_ID;
+    const norm = { '86mY': 'Y-86m', '90mY': 'Y-90m', '177mLu': 'Lu-177m', '99mTc': 'Tc-99m', '99mtc': 'Tc-99m',
+      '177Lu': 'Lu-177', Lu177: 'Lu-177', '90Y': 'Y-90', '18F': 'F-18', '131I': 'I-131', 'Lu-177m': 'Lu-177m' };
+    const badNorm = Object.entries(norm).filter(([q, id]) => N.normalize(q) !== id).map(([q]) => `${q}→${N.normalize(q)}`);
+    check('NUCLIDE_ID: 86mY → Y-86m and 90mY → Y-90m (were «My-86», «My-90»); 99mTc, 177Lu, Lu177, 18F unchanged',
+      badNorm.length === 0, badNorm.join(', '));
+
+    pctx.NUCLIDE_DATA = jsonData;
+    vm.runInContext(read('js/db.js').replace(/^const DB =/m, 'var DB ='), pctx);
+    const D = vm.runInContext('DB', pctx);
+    await D.load();
+    const simple = D.getAll().filter(n => !n.id.includes('+'));
+    const variants = simple.flatMap(n => { const [el, mass] = n.id.split('-'); return [[`${mass}${el}`, n.id], [`${el}${mass}`, n.id]]; });
+    const wrong = variants.filter(([q, id]) => { const s = D.suggest(q); return !s.length || s[0].id !== id || s[0]._icrp107; });
+    console.log(`  (${variants.length} dashless queries over ${simple.length} curated ids)`);
+    check('DB.suggest: every dashless query (177Lu, Lu177, 90Y, 99mTc…) lists the curated nuclide FIRST (78 of 78 failed in v1.24.0)',
+      variants.length === 78 && wrong.length === 0, wrong.slice(0, 8).map(([q]) => `${q}→${(D.suggest(q)[0] || {}).id}`).join(', '));
+    const ids = q => D.suggest(q).map(n => n.id);
+    check('DB.suggest: Lu-177 before Lu-177m (marked as ICRP 107); 18F lists no hafnium; 86mY → Y-86m; the Mo-99+Tc-99m entry is found',
+      ids('177Lu')[0] === 'Lu-177' && ids('177Lu').includes('Lu-177m') && !ids('18F').some(id => id.startsWith('Hf-')) &&
+      ids('86mY')[0] === 'Y-86m' && ids('99Mo').includes('Mo-99+Tc-99m') && ids('Lu-177')[0] === 'Lu-177',
+      `${ids('177Lu').join(' ')} | ${ids('18F').join(' ')}`);
+    const dup = q => D.suggest(q).filter(n => n._icrp107 && D.getById(n.id)).length;
+    check('DB.suggest: no ICRP 107 copy of a curated id in any list (Lu, Y, Tc, F-18)',
+      ['Lu', 'Y', '177', 'Tc', '18F', 'F-18', 'I-13'].every(q => dup(q) === 0));
+    for (const [html, name] of [[doseHtml, 'Dose'], [decayHtml, 'Decay']]) {
+      check(`${name}: the picker uses DB.suggest (the curated-id filter that hid Lu-177 is gone)`,
+        /showDropdown\(DB\.suggest\(q\)\)/.test(html) && !/filter\(n => !DB\.getById\(n\.id\)\)/.test(html) &&
+        /\$\{UI\.metastableTag\(n\.id\)\}/.test(html));
+      // Finding 2: editing the box invalidates the result; Escape restores the previous nuclide
+      check(`${name}: editing the nuclide box recalculates (→ «Select a nuclide from the list», results, report and CSV hidden); Escape restores`,
+        /selectedNuclide = null;\s*if \(liveReady\) calculate\(\);/.test(html) &&
+        /if \(!hiddenSelect\.value && lastSelectedId\) selectNuclide\(lastSelectedId\);/.test(html) &&
+        /lastSelectedId = id;/.test(html));
+    }
+    check('UI.metastableTag marks -NNNm/n ids in its own element, translated («metaestable»)',
+      /function metastableTag\(id\)[\s\S]{0,200}\/-\\d\+\[mn\]\\d\?\$\//.test(read('js/ui.js')) &&
+      /'metastable': 'metaestable'/.test(read('js/i18n-es.js')));
+
+    // Finding 3: Properties keeps one record per id; the CSV reads regulatory values by row
+    const indexHtml40 = read('index.html');
+    check('Properties: an ICRP 107 fallback hit with a curated record shows the curated record',
+      /icrpResults\.map\(n => DB\.getById\(n\.id\) \|\| enrichIcrpNuclide\(n\)\)/.test(indexHtml40));
+    check('Properties CSV: A1, discharge level and e(g) of non-curated rows from REGULATORY, decided by the row (no «!DB.getById» guard)',
+      /const curatedRow = n => !n\._icrp107 && !n\._regOnly;/.test(indexHtml40) && /const ingestionOf = n =>/.test(indexHtml40) &&
+      !/c\.status === 'listed' && !DB\.getById\(n\.id\)/.test(indexHtml40) && !/if \(DB\.getById\(n\.id\)\) return '';/.test(indexHtml40));
+
+    // Finding 4: BET read by fixed width
+    const n16 = I.get('N-16');
+    check('ICRP 107 index: N-16 beta endpoint 10.4207 MeV (was 9: the rows above 10 MeV have touching fields)',
+      n16.e_max_beta_MeV === 10.4207 && n16.beta_yield_per_decay === 1.003, `${n16.e_max_beta_MeV}`);
+    if (fs.existsSync(path.join(ROOT, 'tools/parse-icrp107.js'))) {
+      const parser = read('tools/parse-icrp107.js');
+      check('parse-icrp107: BET rows by fixed width (columns 1–8), point count checked per block, unreadable rows throw',
+        /const eField = line\.slice\(0, 8\)\.trim\(\);/.test(parser) && /readPoints !== expectedPoints/.test(parser) &&
+        /throw new Error\(`BET file not read completely/.test(parser) && !/const parts = trimmed\.split\(\/\\s\+\/\);\s*if \(parts\.length < 2\) continue;/.test(parser));
+    }
+
+    // Finding 5: values that restate an input are not rounded away
+    const U = utilsCtx.__UTILS;
+    check('UTILS.fmtTrace: 1.04 → «1.04» (fmt gave «1.0»), 4.5639e-8 → «4.5639×10⁻⁸», 2 → «2», 1/3 → «0.333333»',
+      U.fmtTrace(1.04) === '1.04' && U.fmtTrace(4.5639e-8) === '4.5639×10⁻⁸' && U.fmtTrace(2) === '2' && U.fmtTrace(1 / 3) === '0.333333',
+      `${U.fmtTrace(1.04)} ${U.fmtTrace(4.5639e-8)} ${U.fmtTrace(1 / 3)}`);
+    check('Dose: exposure time in the report as entered, CSV with Exposure_input/Exposure_unit; no fmt(t_h) left',
+      /\['Exposure time per administration', r\.expUnit === 'h' \? `\$\{UTILS\.num\(r\.expRaw\)\} h`/.test(doseHtml) &&
+      /'Exposure_input', 'Exposure_unit', 'Exposure_per_administration_h'/.test(doseHtml) && !/UTILS\.fmt\((r\.)?t_h\)/.test(doseHtml));
+    check('Decay: Time_h to 10 significant figures with the requested row flagged; elapsed input and unit exported; exact highlight',
+      /const timeCells = s => \[Number\(s\.toPrecision\(10\)\), s === t_h \? 'yes' : ''\];/.test(decayHtml) &&
+      !/s\.toFixed\(4\)/.test(decayHtml) && /'Elapsed_time_input', 'Elapsed_time_unit',/.test(decayHtml) &&
+      /'Time_h', 'Requested_time', 'Concentration_kBqPerKg'/.test(decayHtml) && /const highlight = s === t_h \?/.test(decayHtml) &&
+      !/Math\.abs\(s - t_h\) < 0\.001/.test(decayHtml));
+
+    // Finding 6: Effluent with no nuclide included is an input state, not a 0 mSv/y result
+    check('Effluent: no nuclide included → input error, results and exports hidden; source-term columns cleared',
+      /if \(!input\.nuclides\.some\(n => n\.include\)\) \{\s*throw Object\.assign\(new RangeError\('No nuclide included: include at least one nuclide in the source term\.'\)/.test(effluentHtml) &&
+      /textContent = '—';[\s\S]{0,200}tankStatus'\)\.textContent = '';\s*last = null;/.test(effluentHtml) &&
+      /'No nuclide included: include at least one nuclide in the source term\.': 'Ningún nucleido incluido/.test(read('js/i18n-es.js')));
   }
 
   console.log(`\n=== SUMMARY ===\nTotal: ${passed} passed, ${failed} failed`);

@@ -374,20 +374,32 @@ function parseBET(betPath, nuclides) {
   const lines = content.split('\n');
 
   let currentNuclideId = null;
+  let expectedPoints = 0;
+  let readPoints = 0;
   let maxEnergyMeV = 0;
   let integral = 0;
   let prev = null;
+  let blocks = 0;
+  const problems = [];
 
   function save() {
-    if (currentNuclideId && currentNuclideId in nuclides && maxEnergyMeV > 0) {
+    if (!currentNuclideId) return;
+    blocks++;
+    // Every point of the block must have been read: a dropped row is a wrong
+    // endpoint or integral, not a warning (audit 2026-12-15, finding 4)
+    if (readPoints !== expectedPoints) {
+      problems.push(`${currentNuclideId}: ${readPoints} points read, header declares ${expectedPoints}`);
+    }
+    if (currentNuclideId in nuclides && maxEnergyMeV > 0) {
       nuclides[currentNuclideId].e_max_beta_MeV = Math.round(maxEnergyMeV * 100000) / 100000;
       nuclides[currentNuclideId].beta_yield_per_decay = Number(integral.toPrecision(4));
     }
   }
 
-  for (const line of lines) {
+  lines.forEach((rawLine, i) => {
+    const line = rawLine.replace(/\r$/, '');
     const trimmed = line.trim();
-    if (!trimmed) continue;
+    if (!trimmed) return;
 
     // Check if this is a header line (nuclide_id N)
     const headerMatch = trimmed.match(/^([A-Za-z]+-?\d+[a-z]*)\s+(\d+)$/i);
@@ -395,27 +407,39 @@ function parseBET(betPath, nuclides) {
     if (headerMatch) {
       save();
       currentNuclideId = headerMatch[1];
+      expectedPoints = Number(headerMatch[2]);
+      readPoints = 0;
       maxEnergyMeV = 0;
       integral = 0;
       prev = null;
-      continue;
+      return;
     }
 
-    // Data line: energy_MeV N(E)
-    const parts = trimmed.split(/\s+/);
-    if (parts.length < 2) continue;
-
-    const energyMeV = parseFloat(parts[0]);
-    const density = parseFloat(parts[1]);
-    if (isNaN(energyMeV) || isNaN(density) || density < 0) continue;
+    // Data line, FIXED WIDTH: energy in MeV in columns 1–8, N(E) in the rest.
+    // Splitting on spaces lost the two N-16 rows above 10 MeV, where the fields
+    // touch ("10.000001.711E-03"): E_max 9 instead of 10.4207 MeV (finding 4).
+    const eField = line.slice(0, 8).trim();
+    const nField = line.slice(8).trim();
+    const energyMeV = Number(eField);
+    const density = Number(nField);
+    if (!currentNuclideId || !/^\d+\.\d+$/.test(eField) || !/^\d\.\d+E[+-]\d+$/i.test(nField) ||
+        !Number.isFinite(energyMeV) || !Number.isFinite(density) || density < 0) {
+      problems.push(`line ${i + 1}: unreadable data row "${trimmed}"`);
+      return;
+    }
+    readPoints++;
 
     maxEnergyMeV = Math.max(maxEnergyMeV, energyMeV);
     if (prev) integral += (energyMeV - prev.E) * (density + prev.N) / 2;
     prev = { E: energyMeV, N: density };
-  }
+  });
 
   // Don't forget the last nuclide
   save();
+  console.log(`BET: ${blocks} blocks read, ${problems.length} problem(s)`);
+  if (problems.length) {
+    throw new Error(`BET file not read completely:\n  ${problems.join('\n  ')}`);
+  }
 }
 
 /**
@@ -543,7 +567,7 @@ function main() {
         icrp107_rad_sha256: radSha256,
         icrp107_bet_sha256: betSha256,
       },
-      parser_version: '2.0 (fixed-width columns)',
+      parser_version: '2.1 (fixed-width columns, BET included)',
       compiled_by: 'José Ramón Sendón del Río (index built from the ICRP 107 files; data © ICRP, see LICENSE.TXT)',
     },
     nuclides: nucledesArray,

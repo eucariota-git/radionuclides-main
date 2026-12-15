@@ -46,6 +46,13 @@ const UI = (() => {
     return `<span class="hint-tip" tabindex="0" role="img" aria-label="${t}" data-tooltip="${t}"><span class="ico ico-info" aria-hidden="true"></span></span>`;
   }
 
+  // Nuclide pickers: a metastable state (Lu-177m, Y-90m) is marked in its own
+  // element, so it is not taken for the ground state listed next to it (audit
+  // 2026-12-15, finding 1). Empty for any other identifier.
+  function metastableTag(id) {
+    return /-\d+[mn]\d?$/.test(String(id)) ? ' <span class="nuclide-opt-tag">metastable</span>' : '';
+  }
+
   // Dynamic ⓘ: same text in data-tooltip and aria-label; hidden when there is none
   function setHintTip(el, text) {
     if (!el) return;
@@ -450,6 +457,7 @@ const UI = (() => {
     initLanguage,
     refreshNumberHints,
     hintTip,
+    metastableTag,
     setHintTip,
     initPrint,
     initVersion,

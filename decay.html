@@ -275,6 +275,7 @@
   const dropdown     = document.getElementById('nuclideDropdown');
   const dbNuclides   = DB.getAll();
   let selectedNuclide = null;
+  let lastSelectedId = null;   // restored by Escape after an edit without a choice
   let liveReady = false;   // set once calculate() and its state exist (end of this script)
 
   // Combobox keyboard model: aria-activedescendant.
@@ -318,7 +319,7 @@
       `<li class="nuclide-option" role="option" aria-selected="false"
            id="nuclideOpt-${i}" data-id="${UTILS.escapeHtml(n.id)}">
          <span class="nuclide-opt-id">${UTILS.escapeHtml(n.id)}</span>
-         <span class="nuclide-opt-meta">T½ ${UTILS.escapeHtml(UTILS.dec(n.half_life_display))}${n._icrp107 ? ' · ICRP 107' : ''}</span>
+         <span class="nuclide-opt-meta">T½ ${UTILS.escapeHtml(UTILS.dec(n.half_life_display))}${n._icrp107 ? ' · ICRP 107' : ''}</span>${UI.metastableTag(n.id)}
        </li>`
     ).join('');
     setExpanded(results.length > 0);
@@ -331,6 +332,7 @@
     const n = resolveNuclide(id);
     if (!n) return;
     selectedNuclide = n;
+    lastSelectedId = id;
     hiddenSelect.value = id;
     searchInput.value = id;
     setExpanded(false);
@@ -339,20 +341,18 @@
 
   searchInput.addEventListener('focus', () => {
     const q = searchInput.value.trim();
-    if (!q) showDropdown(dbNuclides.map(n => ({...n, _icrp107: false})));
+    if (!q) showDropdown(DB.suggest(''));
   });
 
+  // Editing the box drops the selection AND the result built on it: the report
+  // and CSV must never describe the previous nuclide (audit 2026-12-15,
+  // finding 2). One ordered list from both sources (DB.suggest, finding 1).
   searchInput.addEventListener('input', () => {
     const q = searchInput.value.trim();
     hiddenSelect.value = '';
     selectedNuclide = null;
-    if (!q) { showDropdown(dbNuclides.map(n => ({...n, _icrp107: false}))); return; }
-
-    const dbResults   = DB.search(q).map(n => ({...n, _icrp107: false}));
-    const icrpResults = ICRP107.isReady()
-      ? ICRP107.search(q).filter(n => !DB.getById(n.id)).map(n => ({...n, _icrp107: true}))
-      : [];
-    showDropdown([...dbResults, ...icrpResults].slice(0, 20));
+    if (liveReady) calculate();
+    showDropdown(DB.suggest(q));
   });
 
   dropdown.addEventListener('click', e => {
@@ -390,7 +390,13 @@
     }
     if (e.key === 'Home' && open && items.length) { e.preventDefault(); setActive(0); return; }
     if (e.key === 'End'  && open && items.length) { e.preventDefault(); setActive(items.length - 1); return; }
-    if (e.key === 'Escape') { e.preventDefault(); setExpanded(false); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      // Edited without choosing: Escape restores the previous nuclide and its result
+      if (!hiddenSelect.value && lastSelectedId) selectNuclide(lastSelectedId);
+      else setExpanded(false);
+      return;
+    }
     if (e.key === 'Enter') {
       // Only swallow Enter when it actually selects something; otherwise let it
       // through so the form behaves normally.
@@ -488,8 +494,11 @@
     const elapsedVal  = document.getElementById('elapsed').value.trim();
     const elapsedManual = elapsedVal !== '';
     const elapsedUnit = document.getElementById('elapsedUnit').value;
+    // The elapsed time as entered, kept for the report and CSV: a rounded hour
+    // value cannot be traced back to the input (audit 2026-12-15, finding 5)
+    let elapsedRaw = null;
     if (elapsedVal !== '') {
-      const elapsedRaw = UTILS.parseNumber(elapsedVal);
+      elapsedRaw = UTILS.parseNumber(elapsedVal);
       if (Number.isNaN(elapsedRaw)) {
         return fail('Elapsed time must be a valid number (e.g. 24, 1.5 or 1,5, 1e2).', 'elapsed');
       }
@@ -591,11 +600,11 @@
       <div class="result-box">
         <div class="result-label">Fraction remaining (%)</div>
         <div class="result-value">${UTILS.fmt(fraction * 100)}%</div>
-        <div class="result-unit">at t = ${UTILS.fmt(t_h)} h</div>
+        <div class="result-unit">at t = ${UTILS.fmtTrace(t_h)} h</div>
       </div>
       <div class="result-box">
         <div class="result-label">Elapsed</div>
-        <div class="result-value">${UTILS.fmt(t_h)} h</div>
+        <div class="result-value">${UTILS.fmtTrace(t_h)} h</div>
         <div class="result-unit">${UTILS.fmt(t_h / 24)} d &nbsp;|&nbsp; ${UTILS.fmt(t_h / T_half_h)} T&#189;</div>
       </div>
       <div class="result-box">
@@ -819,7 +828,9 @@
     const refDt2 = refDt;
     const tbody = steps.map(s => {
       const A = CALC.activityAtTime(A0_MBq, T_half_h, s);
-      const highlight = Math.abs(s - t_h) < 0.001 ? 'style="font-weight:700;background:var(--green-100)"' : '';
+      // The requested time is in `steps` as the same number: exact match (a
+      // 0.001 h tolerance also lit t = 0 for sub-second times, finding 5)
+      const highlight = s === t_h ? 'style="font-weight:700;background:var(--green-100)"' : '';
       let timeLabel = UTILS.fmt(s) + ' h';
       if (refDt2) {
         const d = new Date(new Date(refDt2).getTime() + s * 3.6e6);
@@ -849,6 +860,7 @@
     // ---- Export CSV ----
     // CSV always with a decimal point (machine-readable), whatever the display setting
     document.getElementById('btnExportCsv').onclick = () => UTILS.withPoint(() => {
+      if (!lastDecayResult) return;   // no valid calculation in the form (finding 2)
       // Keep the export self-describing even after it is renamed or imported
       // outside the application (final audit 2026-07-16, M-01). Metadata are
       // repeated on every row so the file remains a conventional rectangular
@@ -863,6 +875,7 @@
         'Nuclide', 'Half_life_h', 'Initial_activity_input',
         'Initial_activity_unit', 'Initial_activity_MBq',
         'Reference_datetime', 'Target_datetime', 'Elapsed_time_source',
+        'Elapsed_time_input', 'Elapsed_time_unit',
         'Material_mass_input', 'Material_mass_unit',
         'Clearance_level_kBq_per_kg',
         'Exemption_TableB_col2_kBq_per_kg', 'Exemption_TableB_col3_Bq',
@@ -874,6 +887,7 @@
         exportedUtc,
         n.id, T_half_h, A0raw, A0unit, A0_MBq,
         referenceDateTime, targetDateTime, elapsedManual ? 'entered manually (target date not used)' : 'reference and target date/time (local)',
+        elapsedManual ? elapsedRaw : '', elapsedManual ? elapsedUnit : '',
         showConcentration ? vialWeightRaw : '', showConcentration ? vialWeightUnit : '',
         clearanceLevelOf(n) ?? '',
         exemptionColsOf(n).col2,
@@ -885,21 +899,25 @@
         return `"${safe.replace(/"/g, '""')}"`;
       };
 
+      // Time to 10 significant figures, not 4 decimals of an hour (0.36 s steps:
+      // t = T½ of Po-214 was exported as 0.0000 h, like t = 0), and the row of
+      // the requested time flagged (audit 2026-12-15, finding 5)
+      const timeCells = s => [Number(s.toPrecision(10)), s === t_h ? 'yes' : ''];
       let headers, rows;
       if (showConcentration) {
-        headers = commonHeaders.concat('Time_h', 'Concentration_kBqPerKg', 'Fraction');
+        headers = commonHeaders.concat('Time_h', 'Requested_time', 'Concentration_kBqPerKg', 'Fraction');
         rows = steps.map(s => {
           const A = CALC.activityAtTime(A0_MBq, T_half_h, s);
           const A_kBq = CALC.convertActivity(A, 'MBq', 'kBq');
           const conc = A_kBq / weight_kg;
-          return commonValues.concat(s.toFixed(4), conc.toPrecision(6), (A / A0_MBq).toPrecision(5));
+          return commonValues.concat(...timeCells(s), conc.toPrecision(6), (A / A0_MBq).toPrecision(5));
         });
       } else {
-        headers = commonHeaders.concat('Time_h', 'Activity_MBq', 'Activity_mCi', 'Activity_GBq', 'Fraction');
+        headers = commonHeaders.concat('Time_h', 'Requested_time', 'Activity_MBq', 'Activity_mCi', 'Activity_GBq', 'Fraction');
         rows = steps.map(s => {
           const A = CALC.activityAtTime(A0_MBq, T_half_h, s);
           return commonValues.concat(
-            s.toFixed(4),
+            ...timeCells(s),
             A.toPrecision(6),
             CALC.convertActivity(A, 'MBq', 'mCi').toPrecision(5),
             CALC.convertActivity(A, 'MBq', 'GBq').toPrecision(5),
@@ -1097,7 +1115,7 @@
     lastDecayResult = {
       n, A0raw, A0unit, A0_MBq, t_h, At_MBq, fraction, T_half_h,
       AtgtRaw, AtgtUnit, vialWeightRaw, vialWeightUnit, weight_kg,
-      refDt, targetDt, elapsedManual, timeGiven,
+      refDt, targetDt, elapsedManual, timeGiven, elapsedRaw, elapsedUnit,
     };
   }
 
@@ -1135,8 +1153,10 @@
     const inputs = [
       ['Initial activity A₀', `${UTILS.num(r.A0raw)} ${r.A0unit} (${UTILS.fmt(r.A0_MBq)} MBq)`],
       ['Half-life T½', `${UTILS.dec(r.n.half_life_display)} (λ = ${UTILS.fmt(lam)} h⁻¹)`],
+      // As entered, then in h, d and T½ without rounding the input away: fmt()
+      // printed 1.04 h as «1.0 h» (audit 2026-12-15, finding 5)
       ['Elapsed time t', r.timeGiven === false ? 'none entered (no elapsed time or target date): values at t = 0'
-        : `${UTILS.fmt(r.t_h)} h = ${UTILS.fmt(r.t_h / 24)} d = ${UTILS.fmt(r.t_h / r.T_half_h)} T½`],
+        : `${r.elapsedManual && r.elapsedUnit !== 'h' ? `${UTILS.num(r.elapsedRaw)} ${r.elapsedUnit} = ` : ''}${r.elapsedManual && r.elapsedUnit === 'h' ? UTILS.num(r.elapsedRaw) : UTILS.fmtTrace(r.t_h)} h =${UTILS.fmtTrace(r.t_h / 24, 4)} d = ${UTILS.fmtTrace(r.t_h / r.T_half_h, 4)} T½`],
     ];
     if (r.refDt) inputs.push(['Reference date/time (local)', r.refDt.replace('T', ' ')]);
     if (r.elapsedManual) inputs.push(['Elapsed time source', 'Elapsed time entered manually; target date not used']);

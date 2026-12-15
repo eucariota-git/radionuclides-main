@@ -142,19 +142,19 @@ All generated JSON files include metadata for audit trail:
 ```json
 {
   "notes": {
-    "generated_at": "2026-10-14T20:05:06.613Z",
+    "generated_at": "2026-12-15T07:13:04.784Z",
     "generated_by_script": "tools/parse-icrp107.js",
     "source_files_hashes": {
       "icrp107_ndx_sha256": "ac84a9cf1da890031c2ab81a33cba858ff637d701fca3bc33fb07c5a1d6cf2b9",
       "icrp107_rad_sha256": "530fde519dd062949e79439415ac7611b8b4e07ab78ce2913ffc61b5b23d4d5f",
       "icrp107_bet_sha256": "5749d7557dd22df6067c7c8d8c648ed24bf751a63ff14be42c051fe55e9dc9dd"
     },
-    "parser_version": "2.0 (fixed-width columns)"
+    "parser_version": "2.1 (fixed-width columns, BET included)"
   }
 }
 ```
 
-- **Parser version 2.0:** FORTRAN fixed-width column extraction (not space-splitting)
+- **Parser version 2.1:** FORTRAN fixed-width column extraction (not space-splitting) in NDX, RAD and, since v1.25.0, BET (the N-16 rows above 10 MeV have touching fields); every BET block is checked against its declared point count
 - **Z values:** Derived from nuclide symbol, validated against ICRP-107
 - **Hashes:** Allow verification that source files (NDX/RAD/JSON) have not been altered
 - **Timestamps:** Track when data was last regenerated

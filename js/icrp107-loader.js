@@ -71,6 +71,10 @@ const ICRP107 = (function() {
     if (q.length < 2) return []; // Require at least 2 characters to avoid huge result sets
 
     const normalizedQ = normalize(query).toLowerCase();
+    // The canonical query must start at the beginning of the element symbol:
+    // «F-18» no longer lists Hf-180… (audit 2026-12-15, finding 1).
+    const atStart = s => new RegExp(`(^|[^a-z])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+    const rawAtSymbol = atStart(q), atSymbol = atStart(normalizedQ);
     const results = [];
     const exact = indexMap.get(normalize(query));
     if (exact && results.length < limit) results.push(exact);
@@ -79,8 +83,8 @@ const ICRP107 = (function() {
       if (results.length >= limit) break;
       if (results.includes(nuclide)) continue;
       const normalizedId = normalize(nuclide.id).toLowerCase();
-      if (nuclide.id.toLowerCase().includes(q) ||
-          normalizedId.includes(normalizedQ) ||
+      if (rawAtSymbol.test(nuclide.id.toLowerCase()) ||
+          atSymbol.test(normalizedId) ||
           nuclide.half_life_display.toLowerCase().includes(q)) {
         results.push(nuclide);
       }

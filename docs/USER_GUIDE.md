@@ -20,6 +20,7 @@ No installation or authentication is needed:
 - **EN / ES** in the header shows the screens in Spanish (English by default). It changes only the displayed text: values, calculations, CSV files and the decimal setting do not change.
 - **Field help**: an ⓘ next to a label explains the field; it opens on hover, keyboard focus or tap. Warnings and rules that matter while you type stay visible under the field.
 - **Results update as you type** on the four calculators. An invalid entry is named in a red box under the form, the field is outlined, and the results are hidden until it is corrected — the report and the CSV always describe the inputs on screen.
+- **Nuclide box** (Decay and Dose): type the nuclide in any usual form (`Lu-177`, `177Lu`, `Lu177`, `99mTc`) and pick it from the list. The exact match comes first, curated entries before extended ICRP 107 ones, and metastable states (Lu-177m, Y-90m) carry a *metastable* mark. Editing the box without choosing hides the results until a nuclide is picked; **Esc** restores the previous one.
 - Each page explains its method, sources and limits in its own *Method* and notes blocks (collapsed: click the title marked ▸ to open them); this guide — **Guide** in the menu — gives the purpose, the use and the key limits.
 
 ---

@@ -5,8 +5,8 @@ const UTILS = (() => {
   // two different code versions never produce indistinguishable reports
   // (audit 2026-07-16, H-07). APP_BUILD must equal CACHE_VERSION in sw.js —
   // update both together; validate-app.js enforces the match.
-  const APP_VERSION = '1.24.0';
-  const APP_BUILD = 'nm-planner-v77';
+  const APP_VERSION = '1.25.0';
+  const APP_BUILD = 'nm-planner-v78';
   // Author of the application, the data compilation and the Effluent PHITS coefficients
   const APP_AUTHOR = 'José Ramón Sendón del Río';
 
@@ -172,6 +172,24 @@ const UTILS = (() => {
   }
 
   /**
+   * A derived value for traceability (report lines that restate an input in
+   * another unit): up to `sig` significant figures WITHOUT padding zeros, so
+   * 1.04 h stays «1.04» (fmt printed «1.0», fmtSig(…, 6) «1.04000») and
+   * 4.5639e-8 h becomes «4.5639×10⁻⁸» (audit 2026-12-15, finding 5).
+   */
+  function fmtTrace(val, sig = 6) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+    if (val === 0) return '0';
+    const x = Number(val.toPrecision(sig));
+    const a = Math.abs(x);
+    if (a >= 1e6 || a < 1e-3) {
+      const mantissa = x.toExponential(sig - 1).split('e')[0].replace(/\.?0+$/, '');
+      return toSci(x, (mantissa.split('.')[1] || '').length);
+    }
+    return num(x);
+  }
+
+  /**
    * CSV cell guard against formula injection: a text cell starting with
    * = + - @ TAB or CR gets a leading apostrophe. A NUMBER is never prefixed —
    * the old per-page guard turned a negative margin into the text "'-2.86"
@@ -212,6 +230,7 @@ const UTILS = (() => {
     fmt,
     fmtRatio,
     fmtSig,
+    fmtTrace,
     toSci,
     csvSafe,
     formatDate,

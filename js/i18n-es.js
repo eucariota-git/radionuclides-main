@@ -438,6 +438,7 @@ const I18N_ES = {
       'para mezclas, el anexo III.1.a exige Σ(Cᵢ/Lᵢ) ≤ 1, que aquí no se evalúa. En las entradas de padre marcadas (a), el valor se refiere a la actividad del padre y ya incluye la progenie listada. La desclasificación de materiales procedentes de prácticas autorizadas está sujeta a las condiciones del anexo III; consulte al CSN.',
     // Errors
     'Select a nuclide from the list.': 'Seleccione un nucleido de la lista.',
+    'metastable': 'metaestable',
     'Activity must be a positive number.': 'La actividad debe ser un número positivo.',
     'Activity is outside the representable range.': 'La actividad está fuera del intervalo representable.',
     'Elapsed time must be a valid number (e.g. 24, 1.5 or 1,5, 1e2).': 'El tiempo transcurrido debe ser un número válido (p. ej., 24, «1.5» o «1,5», 1e2).',
@@ -787,6 +788,7 @@ const I18N_ES = {
     'Scenario 1 — total E (included nuclides)': 'Escenario 1 — E total (nucleidos incluidos)',
     'Scenario 2 — total E (included nuclides)': 'Escenario 2 — E total (nucleidos incluidos)',
     'No nuclide included.': 'Ningún nucleido incluido.',
+    'No nuclide included: include at least one nuclide in the source term.': 'Ningún nucleido incluido: incluya al menos uno en el término fuente.',
     'No external coefficient for Scenario 2': 'Sin coeficiente externo para el escenario 2',
     '(partial)': '(parcial)',
     'n/a — no coefficient (not zero)': 'n/d — sin coeficiente (no es cero)',

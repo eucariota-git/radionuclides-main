@@ -4,14 +4,14 @@ const ICRP107_DATA = {
   "source": "ICRP Publication 107: Nuclear Decay Data for Dosimetric Calculations",
   "publication_date": "2008-06-16",
   "notes": {
-    "generated_at": "2026-11-28T09:55:14.717Z",
+    "generated_at": "2026-12-15T07:13:04.784Z",
     "generated_by_script": "tools/parse-icrp107.js",
     "source_files_hashes": {
       "icrp107_ndx_sha256": "ac84a9cf1da890031c2ab81a33cba858ff637d701fca3bc33fb07c5a1d6cf2b9",
       "icrp107_rad_sha256": "530fde519dd062949e79439415ac7611b8b4e07ab78ce2913ffc61b5b23d4d5f",
       "icrp107_bet_sha256": "5749d7557dd22df6067c7c8d8c648ed24bf751a63ff14be42c051fe55e9dc9dd"
     },
-    "parser_version": "2.0 (fixed-width columns)",
+    "parser_version": "2.1 (fixed-width columns, BET included)",
     "compiled_by": "José Ramón Sendón del Río (index built from the ICRP 107 files; data © ICRP, see LICENSE.TXT)"
   },
   "nuclides": [
@@ -176497,8 +176497,8 @@ const ICRP107_DATA = {
       "Z": 7,
       "dose_inhalation_Sv_per_Bq": null,
       "dose_ingestion_Sv_per_Bq": null,
-      "e_max_beta_MeV": 9,
-      "beta_yield_per_decay": 0.9949,
+      "e_max_beta_MeV": 10.4207,
+      "beta_yield_per_decay": 1.003,
       "photons": [
         {
           "energy_keV": 1754.9,

@@ -22,6 +22,7 @@ No hace falta instalación ni autenticación:
 - **EN / ES**, en la cabecera, muestra las pantallas en español (por defecto, en inglés). Solo cambia el texto mostrado: los valores, los cálculos, los archivos CSV y el separador decimal no cambian. Los informes salen en el idioma de la pantalla; los CSV, siempre en inglés.
 - **Ayuda de los campos**: un ⓘ junto a la etiqueta explica el campo; se abre al pasar el ratón, con el teclado o al tocarlo. Los avisos y las reglas que importan mientras escribe siguen visibles bajo el campo.
 - **Los resultados se actualizan mientras escribe** en las cuatro calculadoras. Un dato no válido se nombra en un recuadro rojo bajo el formulario, el campo se resalta y los resultados se ocultan hasta que se corrige: el informe y el CSV describen siempre los datos que hay en pantalla.
+- **Buscador de nucleidos** (Decaimiento y Dosis): escriba el nucleido en cualquiera de sus formas habituales (`Lu-177`, `177Lu`, `Lu177`, `99mTc`) y elíjalo de la lista. La coincidencia exacta aparece primero, las entradas revisadas antes que las ampliadas de ICRP 107, y los estados metaestables (Lu-177m, Y-90m) llevan la marca *metaestable*. Si edita el campo sin elegir, los resultados se ocultan hasta que elija un nucleido; **Esc** recupera el anterior.
 - Cada página explica su método, fuentes y limitaciones en sus propios bloques *Método* y de notas (plegados: pulse el título marcado con ▸ para abrirlos); esta guía —**Guía** en el menú— da la finalidad, el uso y las limitaciones principales.
 
 ---

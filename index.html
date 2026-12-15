@@ -550,8 +550,10 @@
       if (data.length === 0 && ICRP107 && ICRP107.isReady()) {
         const icrpResults = ICRP107.search(activeSearch);
         // Add ICRP 107 results as synthetic entries (not filtered by modality, no clinical data),
-        // plus identifiers that exist only in the regulatory tables (H-11)
-        data = icrpResults.map(enrichIcrpNuclide)
+        // plus identifiers that exist only in the regulatory tables (H-11). An id
+        // with a curated record keeps the curated record: the row, the detail
+        // panel and the CSV describe the same data (audit 2026-12-15, finding 3)
+        data = icrpResults.map(n => DB.getById(n.id) || enrichIcrpNuclide(n))
           .concat(regulatoryOnlyMatches(activeSearch).map(id => ({ id, symbol: id, _regOnly: true })));
       }
     }
@@ -964,10 +966,19 @@
                      'gamma_source', 'gamma_Kair_source', 'record_origin'];
     // Empty cells are accompanied by their state (copy audit 2026-10-03, T14)
     const origin = n => n._regOnly ? 'regulatory tables only (no nuclear data)' : n._icrp107 ? 'ICRP 107 extended (not manually validated)' : 'curated';
+    // Curated rows carry their own regulatory fields; any other row (extended or
+    // regulatory-only) is looked up by its id. Decided by the row, not by whether
+    // a curated record with that id exists: an extended row of a curated id was
+    // exported as «not tabulated» (audit 2026-12-15, finding 3).
+    const curatedRow = n => !n._icrp107 && !n._regOnly;
     const a1Of = n => { if (n.clearance_a1_kBq_per_kg != null) return n.clearance_a1_kBq_per_kg;
-      const c = REGULATORY.clearanceA1(n.id); return c.status === 'listed' && !DB.getById(n.id) ? c.rows[0].kBq_kg : ''; };
+      if (curatedRow(n)) return ''; const c = REGULATORY.clearanceA1(n.id); return c.status === 'listed' ? c.rows[0].kBq_kg : ''; };
     const dischargeOf = n => { if (n.effluent_liquid_limit_Bq_per_L != null) return n.effluent_liquid_limit_Bq_per_L;
-      if (DB.getById(n.id)) return ''; const l = REGULATORY.dischargeLevel(n.id); return l ? Number(l.Bq_per_L.toPrecision(3)) : ''; };
+      if (curatedRow(n)) return ''; const l = REGULATORY.dischargeLevel(n.id); return l ? Number(l.Bq_per_L.toPrecision(3)) : ''; };
+    // Adult public e(g) of a non-curated row, from the same table as its
+    // discharge level (it was left empty: Ge-68, finding 3)
+    const ingestionOf = n => { if (n.ingestion_dose_coeff_adult_Sv_per_Bq != null) return n.ingestion_dose_coeff_adult_Sv_per_Bq;
+      if (curatedRow(n)) return ''; const l = REGULATORY.dischargeLevel(n.id); return l ? l.e_Sv_per_Bq : ''; };
     const rows = currentData.map(n => [
       n.id,
       n.symbol,
@@ -979,9 +990,10 @@
       n.gamma_H10 ?? '',
       n.gamma_H007 ?? '',
       typeof n.representative_energy_keV === 'number' ? n.representative_energy_keV : '',
-      n.ingestion_dose_coeff_adult_Sv_per_Bq ?? '',
+      ingestionOf(n),
       dischargeOf(n) === '' ? 'not tabulated' : dischargeOf(n),
-      n.effluent_liquid_limit_source ?? '',
+      n.effluent_liquid_limit_source ?? (!curatedRow(n) && dischargeOf(n) !== ''
+        ? `IS-28 Annex II II.A.4 individual level, 1 mSv / (e(g) × 600 L); ${REGULATORY.sources().ingestion}` : ''),
       a1Of(n),
       a1Of(n) !== '' ? 'RD 1217/2024 Annex IV Table A1' : 'not tabulated in Table A1 (Annex III.1.b: RP 122 Part 1)',
       (() => { const b = REGULATORY.exemptionB(n.id); return b.status === 'listed' ? b.rows.map(r => r.conc_kBq_kg + (r.note ? ` (${r.note})` : '')).join(' | ') : b.status === 'csn' ? `${b.rows[0].conc_kBq_kg} (CSN Resolution 2025-06-16, not Table B)` : ''; })(),

@@ -453,6 +453,12 @@
       if (!(n.fraction_in_hospital >= 0 && n.fraction_in_hospital <= 1)) throw sourceErr(nd.id, id + 'fraction_in_hospital', 'the fraction excreted in hospital must be between 0 and 1');
       return n;
     });
+    // No nuclide included: there is no case to total or to compare with the
+    // criterion (0 mSv/y and 0 % were shown, audit 2026-12-15, finding 6). An
+    // included nuclide with zero activity is a real case and still gives 0.
+    if (!input.nuclides.some(n => n.include)) {
+      throw Object.assign(new RangeError('No nuclide included: include at least one nuclide in the source term.'), { field: 'st_0_include' });
+    }
     return input;
   }
 
@@ -491,6 +497,12 @@
     } catch (err) {
       inputErr.show(err.message, err.field);
       document.getElementById('resultBlock').classList.add('hidden');
+      // The source-term columns are results too: no value of the previous case
+      nuclides.forEach((_, i) => {
+        document.getElementById(`st_${i}_A1`).textContent = '—';
+        document.getElementById(`st_${i}_A2`).textContent = '—';
+      });
+      document.getElementById('tankStatus').textContent = '';
       last = null;
       return;
     }

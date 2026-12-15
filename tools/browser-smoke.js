@@ -884,6 +884,82 @@ async function main() {
       check('dose Y-90: the container values are presented as hypothetical', /hypothetical container values/.test(y) && !/container-dependent estimates/.test(y), y.slice(0, 200));
       await pageChecks('dose Y-90 hypothetical');
     });
+    await guard('Audit of v1.24.0 (v1.25.0): picker, stale result, Properties CSV, rounding, empty Effluent', async () => {
+      const type = (sel, v) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)};
+        e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      const options = `[...document.querySelectorAll('#nuclideDropdown [data-id]')].map(li => li.dataset.id + (li.querySelector('.nuclide-opt-tag') ? '*' : ''))`;
+      for (const pg of ['dose', 'decay']) {
+        // Finding 1: dashless names list the curated nuclide first; the metastable state is marked
+        await open(`${pg}.html?id=Tc-99m`, 1280);
+        await type('#nuclideSearch', '177Lu'); await sleep(200);
+        const lu = await ev(options);
+        await type('#nuclideSearch', '90Y'); await sleep(200);
+        const y = await ev(options);
+        check(`${pg}: «177Lu» lists Lu-177 first and Lu-177m marked metastable; «90Y» lists Y-90 first (v1.24.0: only Lu-177m / Y-90m)`,
+          lu[0] === 'Lu-177' && lu.includes('Lu-177m*') && y[0] === 'Y-90', JSON.stringify({ lu: lu.slice(0, 4), y: y.slice(0, 4) }));
+        // Finding 2: editing the box hides the result, the report and the CSV; Escape restores the previous nuclide
+        await open(`${pg}.html?id=Lu-177`, 1280);
+        await type('#nuclideSearch', 'I-131'); await sleep(300);
+        await ev(`document.body.click()`); await sleep(200);
+        const st = await ev(`({ hidden: document.getElementById('resultsCard').classList.contains('hidden'),
+          err: document.getElementById('calcError').textContent, inv: document.getElementById('nuclideSearch').getAttribute('aria-invalid') })`);
+        check(`${pg}: text edited without choosing → results hidden, «Select a nuclide from the list.», field marked`,
+          st.hidden && /Select a nuclide from the list/.test(st.err) && st.inv === 'true', JSON.stringify(st));
+        await ev(`document.getElementById('nuclideSearch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(400);
+        const back = await ev(`({ v: document.getElementById('nuclideSearch').value, hidden: document.getElementById('resultsCard').classList.contains('hidden'),
+          err: document.getElementById('calcError').classList.contains('hidden') })`);
+        check(`${pg}: Escape restores Lu-177 and its result`, back.v === 'Lu-177' && !back.hidden && back.err, JSON.stringify(back));
+        await pageChecks(`${pg} picker v1.25.0`);
+      }
+      // Finding 3: Properties «177Lu» → the curated row; CSV with its A1 and discharge level
+      await open('index.html', 1280);
+      await type('#searchInput', '177Lu'); await sleep(300);
+      const rows = await ev(`[...document.querySelectorAll('#nuclideBody tr[data-id]')].map(tr => tr.dataset.id + (tr.querySelector('.tag-icrp107') ? '(ICRP)' : ''))`);
+      await ev(`document.getElementById('btnExportCsv').click()`); await sleep(200);
+      const csv = await ev(`window.__csvBlob ? window.__csvBlob.text() : ''`);
+      const head = csv.split('\r\n')[0].split(','), lu = (csv.split('\r\n')[1] || '').split('","').map(s => s.replace(/^"|"$/g, ''));
+      const col = name => lu[head.indexOf(name)];
+      check('properties «177Lu»: the curated Lu-177 row (not an ICRP 107 copy); CSV A1 100 kBq/kg, discharge 3140 Bq/L, e(g) 5.3e-10',
+        rows[0] === 'Lu-177' && !rows.includes('Lu-177(ICRP)') && col('id') === 'Lu-177' && col('clearance_a1_kBq_per_kg') === '100' &&
+        /^314\d$/.test(col('effluent_liquid_limit_Bq_per_L')) && col('record_origin') === 'curated', JSON.stringify({ rows: rows.slice(0, 3), a1: col('clearance_a1_kBq_per_kg'), dis: col('effluent_liquid_limit_Bq_per_L') }));
+      await type('#searchInput', 'Ge-68'); await sleep(300);
+      await ev(`document.getElementById('btnExportCsv').click()`); await sleep(200);
+      const csvGe = await ev(`window.__csvBlob.text()`);
+      const ge = (csvGe.split('\r\n').find(l => l.startsWith('"Ge-68"')) || '').split('","').map(s => s.replace(/^"|"$/g, ''));
+      const gcol = name => ge[head.indexOf(name)];
+      check('properties Ge-68 (extended) CSV: e(g) and the discharge-level source filled (were empty)',
+        /e-\d+$/i.test(gcol('ingestion_dose_coeff_adult_Sv_per_Bq') || '') && /IS-28 Annex II II\.A\.4 individual level/.test(gcol('effluent_liquid_limit_source') || ''),
+        JSON.stringify({ eg: gcol('ingestion_dose_coeff_adult_Sv_per_Bq'), src: (gcol('effluent_liquid_limit_source') || '').slice(0, 60) }));
+      // Finding 5: the exposure time as entered in the Dose report; Decay CSV at sub-second resolution
+      await open('dose.html?id=I-131', 1280);
+      await type('#expTime', '1.04'); await sleep(400);
+      await ev(`document.getElementById('btnPrintDose').click()`); await sleep(300);
+      const repD = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+      check('dose report: exposure time «1.04 h» as entered (v1.24.0 printed «1.0 h»)', /Exposure time per administration\s*1\.04 h/.test(repD), (repD.match(/Exposure time per administration.{0,20}/) || [''])[0]);
+      await open('decay.html?id=Po-214', 1280);
+      await ev(`(() => { const s = (i, v) => { document.getElementById(i).value = v; }; s('A0', '1000'); s('elapsed', '0.0001643'); s('elapsedUnit', 's');
+        document.getElementById('elapsedUnit').dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(500);
+      await ev(`document.getElementById('btnExportCsv').click()`); await sleep(200);
+      const csvP = (await ev(`window.__csvBlob.text()`)).split('\r\n').map(l => l.split('","').map(s => s.replace(/^"|"$/g, '')));
+      const ph = csvP[0], pt = r => r[ph.indexOf('Time_h')], pr = r => r[ph.indexOf('Requested_time')];
+      const req = csvP.slice(1).find(r => pr(r) === 'yes');
+      check('decay CSV Po-214, t = T½ = 0.1643 ms: requested row flagged with Time_h ≈ 4.564e-8 h and 500 MBq (v1.24.0: «0.0000» like t = 0)',
+        req && Math.abs(Number(pt(req)) - 0.0001643 / 3600) < 1e-15 && Math.abs(Number(req[ph.indexOf('Activity_MBq')]) - 500) < 0.01 &&
+        ph[ph.indexOf('Elapsed_time_input')] && csvP[1][ph.indexOf('Elapsed_time_unit')] === 's', JSON.stringify(req ? [pt(req), pr(req)] : csvP.slice(0, 3).map(pt)));
+      // Finding 6: Effluent with no nuclide included → input error, no total, no exports
+      await open('effluent.html', 1280);
+      await ev(`document.querySelectorAll('#sourceBody input[type=checkbox][id$="_include"]').forEach(c => { if (c.checked) { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); } })`);
+      await sleep(400);
+      const eff = await ev(`({ hidden: document.getElementById('resultBlock').classList.contains('hidden'), err: document.getElementById('calcError').textContent,
+        a1: document.getElementById('st_0_A1').textContent })`);
+      check('effluent: no nuclide included → «No nuclide included…», results and exports hidden, source-term columns «—»',
+        eff.hidden && /No nuclide included: include at least one nuclide/.test(eff.err) && eff.a1 === '—', JSON.stringify(eff));
+      await ev(`document.getElementById('langToggle').click()`); await sleep(300);
+      check('effluent ES: «Ningún nucleido incluido: incluya al menos uno en el término fuente.»',
+        /Ningún nucleido incluido: incluya al menos uno/.test(await text('#calcError')), await text('#calcError'));
+      await pageChecks('effluent no nuclide ES');
+      await ev(`document.getElementById('langToggle').click()`); await sleep(200);
+    });
     await guard('Version in the footer (v1.21.0)', async () => {
       for (const pg of ['index.html', 'decay.html?id=Lu-177', 'dose.html?id=Lu-177', 'effluent.html', 'caregiver.html', 'about.html']) {
         await open(pg, 390);

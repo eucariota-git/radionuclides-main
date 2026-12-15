@@ -1069,6 +1069,7 @@ summary.card-title:focus-visible { outline: 2px solid var(--green-700); outline-
   font-weight: 600;
   font-family: var(--font-mono);
   font-size: .95rem;
+  white-space: nowrap;   /* the id never breaks («Lu-» / «177m» in the narrow Decay list); the meta wraps */
 }
 
 .nuclide-opt-meta {
@@ -1078,6 +1079,22 @@ summary.card-title:focus-visible { outline: 2px solid var(--green-700); outline-
 
 [data-theme="dark"] .nuclide-opt-meta {
   color: var(--gray-500);
+}
+
+/* Metastable state in the pickers (Lu-177m next to Lu-177). Light: darker
+   than --warning-text, which gave 4.25:1 on the highlighted option (#d8f3dc);
+   #8a4100 gives ≈ 6.3:1 there. Dark: the token (≈ 6:1). */
+.nuclide-opt-tag {
+  color: #8a4100;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: .7rem;
+  padding: 0 .3rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-theme="dark"] .nuclide-opt-tag {
+  color: var(--warning-text);
 }
 
 .tag-icrp107 {

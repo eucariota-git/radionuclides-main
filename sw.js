@@ -13,7 +13,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'nm-planner-';
-const CACHE_VERSION = 'nm-planner-v77';
+const CACHE_VERSION = 'nm-planner-v78';
 
 const ASSETS = [
   './',

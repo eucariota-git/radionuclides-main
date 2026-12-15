@@ -145,14 +145,57 @@ const DB = (() => {
   function search(query) {
     if (!query || query.trim() === '') return _nuclides;
     const q = query.trim().toLowerCase();
+    // The identifier is also compared in canonical form, so 177Lu, Lu177 or
+    // «lu 177» find Lu-177 (a literal substring search found nothing and the
+    // pages fell back to ICRP 107 entries, audit 2026-12-15, findings 1 and 3).
+    const qId = NUCLIDE_ID.normalize(query).toLowerCase();
     return _nuclides.filter(n => {
       const nameEs = (ES_NAMES[n.id] || '').toLowerCase();
       return n.id.toLowerCase().includes(q)       ||
+             n.id.toLowerCase().includes(qId)     ||
              n.name.toLowerCase().includes(q)     ||
              n.symbol.toLowerCase().includes(q)   ||
              nameEs.includes(q)                   ||
              (n.clinical_use || '').toLowerCase().includes(q);
     });
+  }
+
+  /**
+   * Suggestions for the nuclide pickers of Decay and Dose: one ordered list from
+   * the curated database and the ICRP 107 index.
+   *   1. the nuclide whose canonical id equals the query (curated record if it
+   *      exists, otherwise the ICRP 107 entry);
+   *   2. the other curated matches;
+   *   3. ICRP 107 matches not already listed. An ICRP 107 hit whose id has a
+   *      curated record is replaced by that record: an id never appears with
+   *      the extended data when curated data exist.
+   * Entries are copies carrying `_icrp107`. ICRP107 is read at call time.
+   * @param {string} query
+   * @param {number} [limit=20]
+   */
+  function suggest(query, limit = 20) {
+    const q = (query || '').trim();
+    if (!q) return _nuclides.map(n => ({ ...n, _icrp107: false }));
+    const icrp = (typeof ICRP107 !== 'undefined' && ICRP107.isReady()) ? ICRP107 : null;
+    const out = [];
+    const seen = new Set();
+    const add = (n, extended) => {
+      if (!n || seen.has(n.id)) return;
+      seen.add(n.id);
+      out.push({ ...n, _icrp107: extended });
+    };
+    const exactId = NUCLIDE_ID.normalize(q);
+    const exactCurated = getById(exactId);
+    if (exactCurated) add(exactCurated, false);
+    else if (icrp) add(icrp.get(exactId), true);
+    for (const n of search(q)) add(n, false);
+    if (icrp) {
+      for (const n of icrp.search(q)) {
+        const curated = getById(n.id);
+        add(curated || n, !curated);
+      }
+    }
+    return out.slice(0, limit);
   }
 
   /**
@@ -181,6 +224,7 @@ const DB = (() => {
     getMeta,
     getById,
     search,
+    suggest,
     filter,
     halfLifeHours,
   };
