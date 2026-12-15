@@ -537,15 +537,19 @@
       : '';
   }
 
-  function renderTable() {
+  // The rows for a search and a modality: the ONLY source of the table, the
+  // counter and the CSV. The separate «Search in ICRP 107» routine built its own
+  // rows without the modality filter or the counter (verification of v1.25.1,
+  // finding 2) and was removed: the extended results appear here automatically.
+  function searchResults(modality) {
     let data = DB.getAll();
-    if (activeModality !== 'all') data = data.filter(n => n.modality === activeModality);
+    if (modality !== 'all') data = data.filter(n => n.modality === modality);
 
     // Apply search filter to DB results
     if (activeSearch) {
       // The modality filter applies to every curated record, whichever way it was
       // found; extended entries have no modality (the counter says so)
-      const byModality = n => activeModality === 'all' || n.modality === activeModality;
+      const byModality = n => modality === 'all' || n.modality === modality;
       const icrpReady = ICRP107 && ICRP107.isReady();
       const seen = new Set();
       data = [];
@@ -577,7 +581,11 @@
         regulatoryOnlyMatches(activeSearch).forEach(id => add({ id, symbol: id, _regOnly: true }));
       }
     }
+    return data;
+  }
 
+  function renderTable() {
+    const data = searchResults(activeModality);
     currentData = data;
     const extendedShown = data.some(n => n._icrp107 || n._regOnly);
     document.getElementById('rowCount').textContent = `${data.length} nuclide${data.length !== 1 ? 's' : ''}` +
@@ -624,17 +632,24 @@
       </tr>`;
     }).join('');
 
-    if (!rows && activeSearch) {
-      // No results in main DB and there's a search query
-      document.getElementById('nuclideBody').innerHTML =
-        `<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">
-          No results in main database.
-          <button id="btnSearchIcrp107" class="btn btn-secondary btn-sm" style="margin-left:0.5rem;">Search in ICRP 107</button>
+    const body = document.getElementById('nuclideBody');
+    if (rows) {
+      body.innerHTML = rows;
+    } else if (activeSearch && activeModality !== 'all' && searchResults('all').length) {
+      // Empty only because of the modality filter: say so, and widen it only
+      // when asked — the filter buttons then show «All», and the table, the
+      // counter and the CSV come from the same records
+      // fixed English names (never the rendered button text: the Spanish overlay rewrites it)
+      const label = { PET: 'PET', SPECT: 'SPECT', therapy: 'Therapy', brachytherapy: 'Brachytherapy', other: 'Other' }[activeModality] || activeModality;
+      body.innerHTML = `<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">
+          <span>No results with this modality filter:</span> <strong>${UTILS.escapeHtml(label)}</strong>
+          <button id="btnAllModalities" class="btn btn-secondary btn-sm" style="margin-left:0.5rem;">Show all modalities</button>
         </td></tr>`;
-      document.getElementById('btnSearchIcrp107').addEventListener('click', () => searchIcrp107());
+      document.getElementById('btnAllModalities').addEventListener('click', () => setModality('all'));
     } else {
-      document.getElementById('nuclideBody').innerHTML = rows ||
-        '<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">No results.</td></tr>';
+      body.innerHTML = activeSearch && !(ICRP107 && ICRP107.isReady())
+        ? '<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">No results. The ICRP 107 database could not be loaded: only the curated entries were searched.</td></tr>'
+        : '<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">No results.</td></tr>';
     }
 
     // Re-bind click handlers
@@ -664,58 +679,6 @@
       <td class="num">${cellStatus('No nuclear data')}</td><td class="num">${extendedDischargeCell(id)}</td><td class="num">${extendedClearanceCell(id)}</td>
       <td class="text-sm"><div class="src-text">RD 1217/2024 / RD 783/2001 tables only — no nuclear data</div></td>
     </tr>`;
-  }
-
-  // Search in ICRP 107 database
-  function searchIcrp107() {
-    if (!ICRP107 || !ICRP107.isReady()) {
-      // Said in the table: no blocking dialog (project rule)
-      document.getElementById('nuclideBody').innerHTML =
-        '<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">The ICRP 107 database is not loaded yet. Please try again in a moment.</td></tr>';
-      return;
-    }
-
-    const icrpResults = ICRP107.search(activeSearch);
-    const regOnlyExtra = regulatoryOnlyMatches(activeSearch);
-    if (icrpResults.length === 0) {
-      const regOnly = regOnlyExtra;
-      document.getElementById('nuclideBody').innerHTML = regOnly.length
-        ? regOnly.map(regulatoryOnlyRow).join('')
-        : `<tr><td colspan="11" class="text-muted text-sm" style="padding:1rem;">
-          No results found in ICRP 107 either. Try a different search term.
-        </td></tr>`;
-      document.querySelectorAll('#nuclideBody tr[data-id]').forEach(tr => {
-        tr.addEventListener('click', () => selectNuclide(tr.dataset.id));
-      });
-      return;
-    }
-
-    // Convert ICRP 107 results to table rows
-    currentData = icrpResults.map(enrichIcrpNuclide);
-
-    const rows = currentData.map(n => {
-      const sel = n.id === selectedId ? 'selected' : '';
-      const decayStr = [...new Set((n.decay_modes || []).map(d => d.mode || 'decay'))].join(', ');
-      const icrpBadge = '<span class="tag tag-icrp107" style="font-size:0.85em;">ICRP 107</span>';
-      return `<tr class="${sel}" data-id="${UTILS.escapeHtml(n.id)}" style="opacity:0.85;">
-        <td class="sym">${UTILS.escapeHtml(n.symbol)}</td>
-        <td>${UTILS.escapeHtml(UTILS.dec(n.half_life_display))}</td>
-        <td class="text-sm">${UTILS.escapeHtml(decayStr)}</td>
-        <td>${icrpBadge}</td>
-        <td class="num">${cellStatus('Not calculated')}</td>
-        <td class="num">${n.gamma_H10 == null ? cellStatus('No selected photon line') : fmtGamma(n.gamma_H10) + progenyMark(n)}</td>
-        <td class="num">${n.gamma_H007 == null ? cellStatus('No selected photon line') : fmtGamma(n.gamma_H007) + progenyMark(n)}</td>
-        <td class="num">${cellStatus('See details')}</td>
-        <td class="num">${extendedDischargeCell(n.id)}</td>
-        <td class="num">${extendedClearanceCell(n.id)}</td>
-        <td class="text-sm"><div class="src-text">H*/H′: ${SRC_CALC}${n._progenyIds ? `, incl. ${UTILS.escapeHtml(n._progenyIds)}` : ''} (not manually validated)</div></td>
-      </tr>`;
-    }).join('');
-
-    document.getElementById('nuclideBody').innerHTML = rows + regOnlyExtra.map(regulatoryOnlyRow).join('');
-    document.querySelectorAll('#nuclideBody tr[data-id]').forEach(tr => {
-      tr.addEventListener('click', () => selectNuclide(tr.dataset.id));
-    });
   }
 
   // Detail panel for an identifier that exists only in the regulatory tables:
@@ -966,13 +929,17 @@
     renderTable();
   });
 
+  // The modality filter, from its buttons or from «Show all modalities»: the
+  // active button always says which filter the table shows
+  function setModality(modality) {
+    activeModality = modality;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.dataset.modality === modality));
+    renderTable();
+  }
   document.getElementById('filterBar').addEventListener('click', e => {
     const btn = e.target.closest('.filter-btn');
     if (!btn) return;
-    activeModality = btn.dataset.modality;
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderTable();
+    setModality(btn.dataset.modality);
   });
 
   // CSV export

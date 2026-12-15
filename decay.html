@@ -557,6 +557,17 @@
 
     const At_MBq = CALC.activityAtTime(A0_MBq, T_half_h, t_h);
     const fraction = At_MBq / A0_MBq;
+    // ONE activity concentration (kBq/kg) for the chart, Table A1, Table B column 2
+    // and the report; every verdict against a level goes through UTILS.exceeds.
+    // Table B used to compute it as A0_MBq·1e3 and Table A1 through kBq: the two
+    // differed in the last binary digit and disagreed at the level (verification
+    // of v1.25.1, finding 1)
+    const specA0 = weight_kg === null ? null : CALC.convertActivity(A0_MBq, 'MBq', 'kBq') / weight_kg;
+    const specAt = weight_kg === null ? null : CALC.convertActivity(At_MBq, 'MBq', 'kBq') / weight_kg;
+    // Hours for a concentration (or activity) to decay from `start` to `limit`;
+    // null when it is not above the limit — equality needs no wait
+    const tReach = (start, limit) => (UTILS.exceeds(start, limit) && T_half_h > 0 && isFinite(T_half_h))
+      ? (T_half_h / Math.LN2) * Math.log(start / limit) : null;
 
     // Show results card
     errors.clear();
@@ -653,12 +664,9 @@
     if (showConcentration) {
       const clearLevel = clearanceLevelOf(n);
       if (clearLevel !== null) {
-        const specA0_kBq = CALC.convertActivity(A0_MBq, 'MBq', 'kBq') / weight_kg;
-        if (specA0_kBq > clearLevel) {
-          const t_clear_h = (T_half_h / Math.LN2) * Math.log(specA0_kBq / clearLevel);
-          if (isFinite(t_clear_h) && t_clear_h > 0) {
-            tMax_h = Math.max(tMax_h, t_clear_h * 1.15); // extend 15% past intersection
-          }
+        const t_clear_h = tReach(specA0, clearLevel);
+        if (t_clear_h !== null && isFinite(t_clear_h) && t_clear_h > 0) {
+          tMax_h = Math.max(tMax_h, t_clear_h * 1.15); // extend 15% past intersection
         }
       }
     }
@@ -745,22 +753,19 @@
           tension: 0.3,
         });
         // Green circle at the decay curve / clearance line intersection
-        const specA0_kBq = CALC.convertActivity(A0_MBq, 'MBq', 'kBq') / weight_kg;
-        if (specA0_kBq > clearLevel) {
-          const t_cross_h = (T_half_h / Math.LN2) * Math.log(specA0_kBq / clearLevel);
-          if (isFinite(t_cross_h) && t_cross_h > 0 && t_cross_h <= tMax_h) {
-            datasets.push({
-              _themeRole: 'success',
-              label: `Table A1 level reached: ${UTILS.dec((t_cross_h * unitFactor).toFixed(2))} ${timeUnit}`,
-              data: [{ x: t_cross_h * unitFactor, y: clearLevel }],
-              borderColor: chartTheme.green,
-              backgroundColor: chartTheme.green,
-              borderWidth: 2,
-              pointRadius: 7,
-              pointStyle: 'circle',
-              showLine: false,
-            });
-          }
+        const t_cross_h = tReach(specA0, clearLevel);
+        if (t_cross_h !== null && isFinite(t_cross_h) && t_cross_h > 0 && t_cross_h <= tMax_h) {
+          datasets.push({
+            _themeRole: 'success',
+            label: `Table A1 level reached: ${UTILS.fmtTrace(t_cross_h * unitFactor, 4)} ${timeUnit}`,
+            data: [{ x: t_cross_h * unitFactor, y: clearLevel }],
+            borderColor: chartTheme.green,
+            backgroundColor: chartTheme.green,
+            borderWidth: 2,
+            pointRadius: 7,
+            pointStyle: 'circle',
+            showLine: false,
+          });
         }
       }
     }
@@ -946,18 +951,15 @@
     if (!showConcentration) {
       clearSec.classList.add('hidden');
     } else {
-      const A0_kBq     = CALC.convertActivity(A0_MBq, 'MBq', 'kBq');
-      const At_kBq     = CALC.convertActivity(At_MBq, 'MBq', 'kBq');
       const clearLevel = clearanceLevelOf(n);
-      const specA0     = A0_kBq / weight_kg;  // kBq/kg at t=0
-      const specAt     = At_kBq / weight_kg;  // kBq/kg at t=t_h
 
-      // 3 significant figures (R-06: the Table A1 level read "100.0 kBq/kg")
-      function fmtSpec(v) {
-        if (v >= 1e6) return `${UTILS.fmtSig(v/1e6, 3)} GBq/kg`;
-        if (v >= 1e3) return `${UTILS.fmtSig(v/1e3, 3)} MBq/kg`;
-        if (v >= 1)   return `${UTILS.fmtSig(v, 3)} kBq/kg`;
-        return `${UTILS.fmtSig(v*1000, 3)} Bq/kg`;
+      // 3 significant figures (R-06: the Table A1 level read "100.0 kBq/kg").
+      // A concentration read against the level goes through fmtRatio in the
+      // displayed unit, so it never lands on the other side of it: 10.04 kBq/kg
+      // showed «10.0» beside a level of 10.0 and «Above» (finding 1b)
+      function fmtSpec(v, level = null) {
+        const [s, u] = v >= 1e6 ? [1e6, 'GBq/kg'] : v >= 1e3 ? [1e3, 'MBq/kg'] : v >= 1 ? [1, 'kBq/kg'] : [1e-3, 'Bq/kg'];
+        return `${level === null ? UTILS.fmtSig(v / s, 3) : UTILS.fmtRatio(v / s, level / s)} ${u}`;
       }
 
       let clearHtml = `
@@ -969,11 +971,11 @@
           </div>
           <div class="prop-item">
             <div class="prop-key">A&#8320; / mass (t = 0)</div>
-            <div class="prop-val">${fmtSpec(specA0)}</div>
+            <div class="prop-val">${fmtSpec(specA0, clearLevel)}</div>
           </div>
           <div class="prop-item">
             <div class="prop-key">A(t) / mass (t = ${UTILS.fmtTrace(t_h)} h)</div>
-            <div class="prop-val">${fmtSpec(specAt)}</div>
+            <div class="prop-val">${fmtSpec(specAt, clearLevel)}</div>
           </div>`;
 
       const clr = clearanceOf(n);
@@ -987,12 +989,12 @@
       } else {
         const ratio0 = specA0 / clearLevel;
         const ratioT = specAt / clearLevel;
-        const below0 = ratio0 <= 1;
-        const belowT = ratioT <= 1;
+        const below0 = !UTILS.exceeds(specA0, clearLevel);
+        const belowT = !UTILS.exceeds(specAt, clearLevel);
 
         let tClearItemHtml = '';
-        if (!below0 && T_half_h > 0 && isFinite(T_half_h)) {
-          const t_clear_h = (T_half_h / Math.LN2) * Math.log(specA0 / clearLevel);
+        const t_clear_h = tReach(specA0, clearLevel);
+        if (t_clear_h !== null) {
           if (t_clear_h > 0) {
             let tDisp;
             // 4 significant figures: the crossing must be told apart from the
@@ -1060,11 +1062,9 @@
       const exSec = document.getElementById('exemptionSection');
       const exContent = document.getElementById('exemptionContent');
       const ex = REGULATORY.exemptionB(n.id);
-      const tReach = (start, limit) => (start > limit && T_half_h > 0 && isFinite(T_half_h))
-        ? (T_half_h / Math.LN2) * Math.log(start / limit) : null;
       const fmtT = h => h === null ? '' : h >= 8760 ? `${UTILS.fmtTrace(h / 8760, 4)} y` : h >= 24 ? `${UTILS.fmtTrace(h / 24, 4)} d` : h >= 1 ? `${UTILS.fmtTrace(h, 4)} h` : `${UTILS.fmtTrace(h * 60, 4)} min`;
       const status = (val, lim) => {
-        const ok = val <= lim;
+        const ok = !UTILS.exceeds(val, lim);
         return `<span style="color:${ok ? 'var(--green-700)' : 'var(--danger)'};">${ok ? '&#10003; Not above' : '&#9888; Above'}</span> (${UTILS.fmtRatio(val / lim)} &times; value)`;
       };
       let html = '';
@@ -1096,7 +1096,7 @@
           } else if (weight_kg > 1000) {
             crit += `<div class="prop-item">${keyB}${notApplicable}</div>`;
           } else {
-            const c0 = A0_MBq * 1e3 / weight_kg, ct = At_MBq * 1e3 / weight_kg;   // kBq/kg
+            const c0 = specA0, ct = specAt;   // kBq/kg, the same values as Table A1
             const tC = tReach(c0, row.conc_kBq_kg);
             crit += `<div class="prop-item">${keyB}
               <div class="prop-val">${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg</div>
@@ -1118,7 +1118,7 @@
     // Snapshot for the printable report (derived values recomputed there)
     lastDecayResult = {
       n, A0raw, A0unit, A0_MBq, t_h, At_MBq, fraction, T_half_h,
-      AtgtRaw, AtgtUnit, vialWeightRaw, vialWeightUnit, weight_kg,
+      AtgtRaw, AtgtUnit, vialWeightRaw, vialWeightUnit, weight_kg, specA0, specAt,
       refDt, targetDt, elapsedManual, timeGiven, elapsedRaw, elapsedUnit,
     };
   }
@@ -1189,8 +1189,8 @@
 
     if (!isNaN(r.vialWeightRaw) && r.vialWeightRaw > 0 && r.weight_kg) {
       const clearLevel = clearanceLevelOf(r.n);
-      const specA0 = CALC.convertActivity(r.A0_MBq, 'MBq', 'kBq') / r.weight_kg;
-      const specAt = CALC.convertActivity(r.At_MBq, 'MBq', 'kBq') / r.weight_kg;
+      // the concentrations of the screen, not recomputed (one value, one verdict)
+      const { specA0, specAt } = r;
       const rows = [
         ['Mass of material assessed', `${UTILS.num(r.vialWeightRaw)} ${r.vialWeightUnit} (${UTILS.fmt(r.weight_kg)} kg) — mass basis as entered by the user; the app does not record whether the container is included`],
         // Read against the A1 level when there is one: fmtRatio keeps the value on
@@ -1206,9 +1206,9 @@
       } else {
         const rowA1 = clrR.rows[0];
         rows.push(['Clearance level (Table A1)', `${UTILS.fmtSig(clearLevel, 1)} kBq/kg (${clrR.id}${rowA1.note ? `, note (${rowA1.note}); progeny ${rowA1.progeny.join(', ') || 'none listed'}` : ''})${rowA1.source_inconsistency ? ' — ' + rowA1.source_inconsistency : ''}`]);
-        rows.push(['Status at t = 0', `${specA0 <= clearLevel ? 'AT OR BELOW' : 'ABOVE'} the individual Table A1 level (${UTILS.fmtRatio(specA0 / clearLevel)} × level)`]);
-        if (r.t_h > 0) rows.push([`Status at t = ${UTILS.fmtTrace(r.t_h)} h`, `${specAt <= clearLevel ? 'AT OR BELOW' : 'ABOVE'} the individual Table A1 level (${UTILS.fmtRatio(specAt / clearLevel)} × level)`]);
-        if (specA0 > clearLevel) {
+        rows.push(['Status at t = 0', `${UTILS.exceeds(specA0, clearLevel) ? 'ABOVE' : 'AT OR BELOW'} the individual Table A1 level (${UTILS.fmtRatio(specA0 / clearLevel)} × level)`]);
+        if (r.t_h > 0) rows.push([`Status at t = ${UTILS.fmtTrace(r.t_h)} h`, `${UTILS.exceeds(specAt, clearLevel) ? 'ABOVE' : 'AT OR BELOW'} the individual Table A1 level (${UTILS.fmtRatio(specAt / clearLevel)} × level)`]);
+        if (UTILS.exceeds(specA0, clearLevel)) {
           const t_clear_h = (r.T_half_h / Math.LN2) * Math.log(specA0 / clearLevel);
           rows.push(['Time to reach the Table A1 concentration level', `≈ ${UTILS.fmtTrace(t_clear_h, 4)} h = ${UTILS.fmtTrace(t_clear_h / 24, 4)} d`]);
         }
@@ -1233,7 +1233,7 @@
             ? 'not applicable: mass above 1000 kg — Table B and the CSN values are for moderate quantities (Annex IV B); Annex II A.1.c — Table A1'
             : `${UTILS.fmtSig(row.activity_Bq, 1)} Bq; t = 0: ${UTILS.fmtRatio(A0_Bq / row.activity_Bq)} × value${atT(At_Bq / row.activity_Bq)}`]);
           if (r.weight_kg && r.weight_kg <= 1000) {
-            const c0 = r.A0_MBq * 1e3 / r.weight_kg, ct = r.At_MBq * 1e3 / r.weight_kg;
+            const c0 = r.specA0, ct = r.specAt;
             rows.push([`b) Material, moderate quantity (≤ 1000 kg), ${col(2)}${tag}`, `${UTILS.fmtSig(row.conc_kBq_kg, 1)} kBq/kg; t = 0: ${UTILS.fmtRatio(c0 / row.conc_kBq_kg)} × value${atT(ct / row.conc_kBq_kg)}`]);
           } else {
             rows.push([`b) Material, moderate quantity, ${col(2)}${tag}`, r.weight_kg ? 'not applicable: mass above 1000 kg (Annex II A.1.c — Table A1)' : 'not evaluated: no mass of material entered']);

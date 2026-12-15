@@ -32,7 +32,7 @@ No installation or authentication is needed:
 **Purpose**: half-lives, decay modes, dose-rate constants and Spanish regulatory values of radionuclides.
 
 **How to use**:
-1. **Search** by nuclide (`Tc-99m`, `99mTc`), element name in English or Spanish ("technetium", "tecnecio") or application. The modality buttons filter the 40 curated entries. With no curated match, the ICRP 107 extended results (1,252 nuclides) and the identifiers that exist only in the regulatory tables appear automatically.
+1. **Search** by nuclide (`Tc-99m`, `99mTc`), element name in English or Spanish ("technetium", "tecnecio") or application. The modality buttons filter the 40 curated entries: with a modality chosen, a curated nuclide of another one is not listed, and when that leaves the table empty it offers **Show all modalities**. With no curated match, the ICRP 107 extended results (1,252 nuclides) and the identifiers that exist only in the regulatory tables appear automatically.
 2. **Read the table**: half-life, decay, the constants **Γ^K-air** (μGy·h⁻¹·GBq⁻¹·m²), **Γ^H\*(10)** and **Γ^H'(0.07)** (μSv·h⁻¹·GBq⁻¹·m²), representative photon energy, the individual discharge concentration level (IS-28) and the RD 1217/2024 Table A1 value. A cell without a value says why (*Not tabulated*, *Not calculated*, *Not applicable*).
 3. **Open a nuclide** for the detail panel: half-life and its source (ICRP 107 or DDEP), β E<sub>max</sub> (highest endpoint over all β branches, with β per decay; minor branches and chain progeny are labelled), photon spectrum (E ≥ 20 keV, yield ≥ 0.01 %) as a chart and a table — the chart shows the yield of each line, or its share of Γ^H\*(10), which tells which lines carry the dose rate, on a logarithmic scale (weak lines visible) or a linear one (**Log / Linear**) —, RD 1217/2024 Tables A1 and B, and the adult ingestion coefficient behind the discharge level.
 4. **Export** the table as CSV, with the provenance of each constant.
@@ -54,7 +54,7 @@ No installation or authentication is needed:
 4. Optional **mass of material being assessed**, the mass that contains the activity (state whether the container is included). It enables the Table A1 clearance check and the Table B exemption criteria, which Annex II A.1 sets *separately*: a) total activity of a source vs column 3; b) activity per unit mass of a material in moderate quantity (≤ 1000 kg) vs column 2. Table B is for practices with moderate quantities (Annex IV B: not more than 1000 kg), so with a mass above 1000 kg neither criterion applies and Annex II A.1.c (Table A1) does. Y-88 and Ba-133, not in Table B, use the values of the CSN Resolution of 16 June 2025 (Annex II A.3.a), labelled «CSN value».
 5. **Results** (updated as you type): A(t), fraction remaining, the decay curve and a table of values. With no elapsed time and no target date the values are those at t = 0, and a note says so.
 
-**Key limits**: one nuclide; mixtures and sums over sources are not evaluated; reaching the Table A1 level is not by itself a clearance (Annex III applies).
+**Key limits**: one nuclide; mixtures and sums over sources are not evaluated; reaching the Table A1 level is not by itself a clearance (Annex III applies). A value equal to the level counts as *at or below* it, whatever unit the activity was entered in (a relative difference below 10⁻¹² is treated as rounding, not as an excess).
 
 **Example** (stored half-life 6.007 h): 1000 MBq Tc-99m → after 6 hours ≈ 500 MBq; time to reach 100 MBq ≈ 20.0 hours.
 

@@ -559,12 +559,12 @@
     const totalText = res => (res.complete ? '' : '≥ ') + sci(res.total_mSv_y);
     const pctText = res => out.comparison === 'none'
       ? 'mSv/y — no comparison (criterion 0)'
-      : `mSv/y — ${res.complete ? '' : 'at least '}${pct(res.fraction_of_criterion)} % of the criterion${res.fraction_of_criterion > 1 ? ' — EXCEEDS IT' : ''}`;
+      : `mSv/y — ${res.complete ? '' : 'at least '}${pct(res.fraction_of_criterion)} % of the criterion${UTILS.exceeds(res.fraction_of_criterion, 1) ? ' — EXCEEDS IT' : ''}`;
     // R-02 (audit 2026-10-14 v1.11): a total above the criterion was shown in the
     // same neutral box as one at 2 % of it. Same thresholds as Dose (> 100 %
     // danger, > 50 % warning); no box state when there is no comparison.
     const boxClass = res => (out.comparison === 'none' || !Number.isFinite(res.fraction_of_criterion)) ? 'result-box'
-      : res.fraction_of_criterion > 1 ? 'result-box danger'
+      : UTILS.exceeds(res.fraction_of_criterion, 1) ? 'result-box danger'   // the one limit rule
       : res.fraction_of_criterion > 0.5 ? 'result-box warning' : 'result-box';
     document.getElementById('s1Box').className = boxClass(out.s1);
     document.getElementById('s2Box').className = boxClass(out.s2);

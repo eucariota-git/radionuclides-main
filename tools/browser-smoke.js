@@ -1040,6 +1040,72 @@ async function main() {
         JSON.stringify({ tableT, cross: (rep.match(/Time to reach the Table A1 concentration level[^A-Z]{0,30}/) || [''])[0] }));
       await pageChecks('decay F-18 1.04 h');
     });
+
+    await guard('Verification of v1.25.1 (v1.25.2): verdict at the exact level in any unit; Properties filter with no bypass', async () => {
+      const typeIn = (sel, v) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)};
+        e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      // Finding 1: F-18, 9 g, C = 10 kBq/kg exactly (Table A1 and Table B column 2 = 10 kBq/kg) in three units
+      const decayCase = async (A, unit, mass, massUnit) => {
+        await open('decay.html?id=F-18', 1280);
+        await ev(`(() => { const s = (i, v) => { document.getElementById(i).value = v; };
+          s('A0', ${JSON.stringify(A)}); s('A0unit', ${JSON.stringify(unit)}); s('elapsed', ''); s('vialWeight', ${JSON.stringify(mass)}); s('vialWeightUnit', ${JSON.stringify(massUnit)});
+          document.getElementById('vialWeightUnit').dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(600);
+        const clr = (await text('#clearanceContent')).replace(/\s+/g, ' ');
+        const exm = (await text('#exemptionContent')).replace(/\s+/g, ' ');
+        await ev(`document.getElementById('btnPrintDecay').click()`); await sleep(300);
+        const rep = (await ev(`(document.getElementById('printReport') || {}).innerText || ''`)).replace(/\s+/g, ' ');
+        return { clr, exm, rep };
+      };
+      const bad = [];
+      for (const [A, unit] of [['0.09', 'kBq'], ['0.00009', 'MBq'], ['0.00000009', 'GBq']]) {
+        const r = await decayCase(A, unit, '9', 'g');
+        const ok = /At or below the individual level/.test(r.clr) && !/Above the individual level/.test(r.clr) && !/Time to reach/.test(r.clr) &&
+          /b\) Material, moderate quantity[^⚠]*Not above/.test(r.exm) && !/Reached after/.test(r.exm) &&
+          /Status at t = 0[^A-Z]*AT OR BELOW/.test(r.rep) && !/ABOVE the individual/.test(r.rep) && !/Time to reach the Table A1/.test(r.rep) &&
+          /1\.00 × level/.test(r.rep);
+        if (!ok) bad.push(`${A} ${unit}: ${(r.clr.match(/Status at t = 0.{0,60}/) || [''])[0]} | ${(r.rep.match(/Status at t = 0.{0,60}/) || [''])[0]}`);
+      }
+      check('decay F-18 9 g at exactly 10 kBq/kg (0.09 kBq, 0.00009 MBq, 9e-8 GBq): «At or below» for Table A1 and B col. 2, screen and report, no wait', bad.length === 0, bad.join(' || '));
+      const above = await decayCase('0.0900001', 'kBq', '9', 'g');
+      check('decay F-18 9 g, 0.0900001 kBq (+1.1e-6): a real excess is still «Above», with a wait', /Above the individual level/.test(above.clr) && /Time to reach/.test(above.clr) && /ABOVE the individual/.test(above.rep),
+        (above.clr.match(/Status at t = 0.{0,60}/) || [''])[0]);
+      const c1004 = await decayCase('0.01004', 'MBq', '1', 'kg');
+      check('decay F-18 10.04 kBq in 1 kg: the card shows «10.04 kBq/kg» beside «Above» (was «10.0»)',
+        /A₀ \/ mass \(t = 0\) 10\.04 kBq\/kg/.test(c1004.clr) && /Above the individual level/.test(c1004.clr), c1004.clr.slice(0, 160));
+      await pageChecks('decay at the exact level');
+
+      // Finding 2: no route around the modality filter; table, counter and CSV from the same records
+      await open('index.html', 1280);
+      const rowIds = `[...document.querySelectorAll('#nuclideBody tr[data-id]')].map(tr => tr.dataset.id)`;
+      const st = () => ev(`({ rows: ${rowIds}, count: document.getElementById('rowCount').textContent, active: (document.querySelector('.filter-btn.active') || {}).dataset?.modality,
+        more: !!document.getElementById('btnAllModalities'), old: !!document.getElementById('btnSearchIcrp107'), body: document.getElementById('nuclideBody').textContent.replace(/\\s+/g, ' ').trim() })`);
+      const fails = [];
+      for (const [mod, q, id] of [['therapy', '18F', 'F-18'], ['PET', '131I', 'I-131']]) {
+        await ev(`document.querySelector('.filter-btn[data-modality="${mod}"]').click()`);
+        await typeIn('#searchInput', q); await sleep(150);
+        const s0 = await st();
+        if (s0.rows.length || !s0.more || s0.old || !/^0 nuclides/.test(s0.count) || !/No results with this modality filter:/.test(s0.body)) fails.push(`${mod}+${q} before: ${JSON.stringify(s0)}`);
+        await ev(`document.getElementById('btnAllModalities').click()`); await sleep(150);
+        const s1 = await st();
+        await ev(`document.getElementById('btnExportCsv').click()`); await sleep(120);
+        const csvIds = (await ev(`window.__csvBlob.text()`)).split('\r\n').slice(1).filter(Boolean).map(l => JSON.parse(l.split(',')[0]));
+        if (s1.active !== 'all' || !s1.rows.includes(id) || !s1.count.startsWith(`${s1.rows.length} nuclide`) || csvIds.join() !== s1.rows.join())
+          fails.push(`${mod}+${q} after: ${JSON.stringify({ ...s1, csvIds })}`);
+      }
+      check('properties: Therapy + 18F and PET + 131I list nothing, say it is the filter and offer «Show all modalities» (no ICRP 107 bypass); it switches the filter to All, and table, counter and CSV agree',
+        fails.length === 0, fails.join(' || '));
+      // Spanish: the message and the modality name are translated (fixed English names, never the rendered button)
+      await ev(`document.querySelector('.filter-btn[data-modality="therapy"]').click()`);
+      await typeIn('#searchInput', '18F'); await sleep(150);
+      await ev(`document.getElementById('langToggle').click()`); await sleep(400);
+      const es = (await text('#nuclideBody')).replace(/\s+/g, ' ');
+      await ev(`document.getElementById('langToggle').click()`); await sleep(300);
+      check('properties ES: «Sin resultados con este filtro de modalidad: Terapia» and «Mostrar todas las modalidades»',
+        /Sin resultados con este filtro de modalidad: Terapia/.test(es) && /Mostrar todas las modalidades/.test(es), es.slice(0, 120));
+      await ev(`document.querySelector('.filter-btn[data-modality="all"]').click()`);
+      await typeIn('#searchInput', ''); await sleep(100);
+      await pageChecks('properties modality filter');
+    });
     await guard('Version in the footer (v1.21.0)', async () => {
       for (const pg of ['index.html', 'decay.html?id=Lu-177', 'dose.html?id=Lu-177', 'effluent.html', 'caregiver.html', 'about.html']) {
         await open(pg, 390);

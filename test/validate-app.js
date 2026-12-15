@@ -320,7 +320,7 @@ async function main() {
   const swVersion = (swJs.match(/CACHE_VERSION = '([^']+)'/) || [])[1];
   const appBuild = (read('js/utils.js').match(/APP_BUILD = '([^']+)'/) || [])[1];
   check('service-worker cache version was bumped for this change',
-    swVersion === 'nm-planner-v79');
+    swVersion === 'nm-planner-v80');
   check('report build id (UTILS.APP_BUILD) matches the service-worker cache version',
     Boolean(appBuild) && appBuild === swVersion);
   check('icons exist only in their organized asset directory',
@@ -974,7 +974,7 @@ async function main() {
     /ICRP107\.calcConstants\(id, \{ progeny: withProgeny \}\)/.test(doseHtml) && /progenyTag/.test(doseHtml) &&
     /with progeny in equilibrium · parent only:/.test(indexHtml15) && /Short-lived progeny/.test(indexHtml15));
   check('R-02: Effluent total boxes turn warning/danger above 50 %/100 % of the criterion',
-    /res\.fraction_of_criterion > 1 \? 'result-box danger'/.test(effluentHtml) && /id="s2Box"/.test(effluentHtml));
+    /UTILS\.exceeds\(res\.fraction_of_criterion, 1\) \? 'result-box danger'/.test(effluentHtml) && /id="s2Box"/.test(effluentHtml));
   const nuc = require(path.join(ROOT, 'data/nuclides.json')).nuclides;
   const byId = id => nuc.find(n => n.id === id);
   check("R-03: H'(0.07) of Cs-137 and Mo-99+Tc-99m is calculated (92.27, 44.15) and sourced, not a copy of H*(10)",
@@ -1103,7 +1103,8 @@ async function main() {
       /r\.timeGiven === false \? 'none entered/.test(decayHtml));
     check('Properties: table grows on wide screens with the header under the site header; bounded provenance text; no nested scroll in the spectrum table',
       /@media \(min-width: 1240px\) \{\s*#nuclideTableWrap \{ overflow: visible; max-height: none; \}\s*#nuclideTable th \{ top: var\(--site-header-h\); \}/.test(styleCss) &&
-      (indexHtml.match(/<div class="src-text">/g) || []).length === 4 &&
+      // 3 since v1.25.2: the separate ICRP 107 search routine (4th copy) was removed
+      (indexHtml.match(/<div class="src-text">/g) || []).length === 3 &&
       /<details class="spectrum-lines mt-1"/.test(indexHtml) && !/max-height:200px/.test(indexHtml) &&
       /Number\(p\.energy_keV\)\.toFixed\(1\)/.test(indexHtml));
     check('main menu has a Guide entry on every page',
@@ -1913,6 +1914,78 @@ async function main() {
       !/UTILS\.fmt\(\s*(r\.)?patientTx/.test(doseHtml) && (doseHtml.match(/UTILS\.fmtTrace\((r\.)?patientTx ?\* ?100\)/g) || []).length === 3);
     check('Acceptance sheet A4: the unrounded first HVL written as computed (0,24276 mm, +3,7 %)',
       read('docs/ACCEPTANCE_TEST.md').includes('0,24276 mm') && !read('docs/ACCEPTANCE_TEST.md').includes('0,2428 mm'));
+  }
+
+  console.log();
+  console.log('Test 42: verification of v1.25.1 (v1.25.2)');
+  {
+    // Finding 1: one rule for a verdict against a limit (UTILS.exceeds)
+    const uctx = vm.createContext({ document: { createElement: () => ({}) } });
+    vm.runInContext(read('js/utils.js').replace('const UTILS', 'var UTILS'), uctx);
+    const U = vm.runInContext('UTILS', uctx);
+    const cctx = vm.createContext({ console });
+    for (const f of ['js/data.js', 'js/physics.js']) vm.runInContext(read(f), cctx);
+    const C = vm.runInContext('CALC', cctx);
+    check('UTILS.exceeds: equality and 1 ulp are not above; 10.001 and 10·(1 + 1e-9) are; 9.999 is not; LIMIT_REL_TOL = 1e-12',
+      typeof U.exceeds === 'function' && U.LIMIT_REL_TOL === 1e-12 &&
+      !U.exceeds(10, 10) && !U.exceeds(10.000000000000002, 10) && U.exceeds(10.001, 10) && U.exceeds(10 * (1 + 1e-9), 10) &&
+      !U.exceeds(9.999, 10) && !U.exceeds(0, 0) && U.exceeds(1e-300, 0));
+    // 4000 synthetic cases exactly at 10 kBq/kg: mass i g (1..2000), A = i/100 kBq or i/100000 MBq,
+    // through the app's paths (Table A1: via kBq; the old Table B: A0_MBq·1e3)
+    let strictA1 = 0, strictB = 0, tolA1 = 0, tolB = 0, disagree = 0, n42 = 0;
+    for (let i = 1; i <= 2000; i++) {
+      const w = i / 1000;
+      for (const [A, unit] of [[i / 100, 'kBq'], [i / 100000, 'MBq']]) {
+        const A0_MBq = C.convertActivity(A, unit, 'MBq');
+        const cA1 = C.convertActivity(A0_MBq, 'MBq', 'kBq') / w, cB = A0_MBq * 1e3 / w;
+        n42++;
+        if (cA1 > 10) strictA1++;
+        if (cB > 10) strictB++;
+        if (U.exceeds(cA1, 10)) tolA1++;
+        if (U.exceeds(cB, 10)) tolB++;
+        if (U.exceeds(cA1, 10) !== U.exceeds(cB, 10)) disagree++;
+      }
+    }
+    console.log(`  (sweep: ${n42} cases at the level; strict comparison: ${strictA1} false excesses via kBq, ${strictB} via A0_MBq·1e3)`);
+    check('4000 cases exactly at the A1/B level: 0 false excesses and 0 disagreements with UTILS.exceeds (the strict comparison gives some — the test bites)',
+      n42 === 4000 && strictA1 + strictB > 0 && tolA1 === 0 && tolB === 0 && disagree === 0,
+      `strict ${strictA1}/${strictB}, tolerant ${tolA1}/${tolB}, disagree ${disagree}`);
+    check('fmtRatio: a value within the tolerance of the threshold shows as the threshold (10.000000000000002 vs 10 → «10.0», not 12 decimals); 10.04 → «10.04»',
+      U.fmtRatio(10.000000000000002, 10) === '10.0' && U.fmtRatio(10.04, 10) === '10.04' && U.fmtRatio(1.04) === '1.04',
+      `${U.fmtRatio(10.000000000000002, 10)} / ${U.fmtRatio(10.04, 10)}`);
+    const rawCmp = decayHtml.match(/(<=|>=|<|>) *(clearLevel|lim\b|limit\b|row\.conc|row\.activity)|1e3 \/ (r\.)?weight_kg/g) || [];
+    check('Decay: one concentration (specA0/specAt) for chart, Table A1, Table B and report; every verdict and wait through UTILS.exceeds',
+      rawCmp.length === 0 &&
+      /const specA0 = weight_kg === null \? null : CALC\.convertActivity\(A0_MBq, 'MBq', 'kBq'\) \/ weight_kg;/.test(decayHtml) &&
+      (decayHtml.match(/const tReach = /g) || []).length === 1 && /const tReach = \(start, limit\) => \(UTILS\.exceeds\(start, limit\)/.test(decayHtml) &&
+      /const below0 = !UTILS\.exceeds\(specA0, clearLevel\);/.test(decayHtml) && /const ok = !UTILS\.exceeds\(val, lim\);/.test(decayHtml) &&
+      /const c0 = specA0, ct = specAt;/.test(decayHtml) && /const c0 = r\.specA0, ct = r\.specAt;/.test(decayHtml) &&
+      /const \{ specA0, specAt \} = r;/.test(decayHtml) && (decayHtml.match(/UTILS\.exceeds\(spec(A0|At), clearLevel\) \? 'ABOVE'/g) || []).length === 2,
+      rawCmp.join(' '));
+    check('Decay: the concentration beside the A1 level is written with fmtRatio against it (10.04 kBq/kg read «10.0» next to «Above»)',
+      /fmtSpec\(specA0, clearLevel\)/.test(decayHtml) && /fmtSpec\(specAt, clearLevel\)/.test(decayHtml) &&
+      /UTILS\.fmtRatio\(v \/ s, level \/ s\)/.test(decayHtml));
+    check('Dose, Effluent and Caregiver verdicts follow the same rule (no strict > 100 %, > 1 or <= crit left)',
+      /const cls = UTILS\.exceeds\(pctVal, 100\)/.test(doseHtml) && !/pctVal > 100/.test(doseHtml) &&
+      (effluentHtml.match(/UTILS\.exceeds\(res\.fraction_of_criterion, 1\)/g) || []).length === 2 && !/fraction_of_criterion > 1\b/.test(effluentHtml) &&
+      /out\.treatment_mSv <= crit \* \(1 \+ 1e-12\)/.test(caregiverJs));
+    // Finding 2: one path for the Properties table, counter and CSV
+    const indexHtml42 = read('index.html'), es42 = read('js/i18n-es.js');
+    check('Properties: the separate ICRP 107 search (no filter, no counter) is gone; searchResults() is the only source of currentData',
+      !/searchIcrp107|btnSearchIcrp107/.test(indexHtml42) && /function searchResults\(modality\)/.test(indexHtml42) &&
+      (indexHtml42.match(/currentData = /g) || []).length === 1 && /const data = searchResults\(activeModality\);\s*currentData = data;/.test(indexHtml42));
+    check('Properties: an empty result caused only by the modality filter says so and widens it on request (Show all modalities → setModality(\'all\'))',
+      /activeModality !== 'all' && searchResults\('all'\)\.length/.test(indexHtml42) &&
+      /<span>No results with this modality filter:<\/span>/.test(indexHtml42) &&
+      /getElementById\('btnAllModalities'\)\.addEventListener\('click', \(\) => setModality\('all'\)\)/.test(indexHtml42) &&
+      /function setModality\(modality\)[\s\S]{0,200}classList\.toggle\('active', b\.dataset\.modality === modality\)/.test(indexHtml42));
+    check('Spanish catalog: the new texts present, the removed button texts gone',
+      /'No results with this modality filter:': 'Sin resultados con este filtro de modalidad:'/.test(es42) &&
+      /'Show all modalities': 'Mostrar todas las modalidades'/.test(es42) && /'No results\.': 'Sin resultados\.'/.test(es42) &&
+      !/Search in ICRP 107|No results in main database|not loaded yet/.test(es42));
+    check('Guides (EN/ES) state the equality rule and the «Show all modalities» offer',
+      /counts as \*at or below\* it, whatever unit/.test(read('docs/USER_GUIDE.md')) && /\*\*Show all modalities\*\*/.test(read('docs/USER_GUIDE.md')) &&
+      /cuenta como \*en el nivel o por debajo\*/.test(read('docs/USER_GUIDE.es.md')) && /\*\*Mostrar todas las modalidades\*\*/.test(read('docs/USER_GUIDE.es.md')));
   }
 
   console.log(`\n=== SUMMARY ===\nTotal: ${passed} passed, ${failed} failed`);

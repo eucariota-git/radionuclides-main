@@ -407,7 +407,9 @@ const CAREGIVER = (() => {
       if (!num(crit) || crit <= 0) out.status = 'Dose calculated; a positive dose criterion is missing';
       else {
         out.margin_mSv = crit - out.treatment_mSv;
-        out.status = out.treatment_mSv <= crit ? 'Within the applied criterion' : 'Exceeds the applied criterion';
+        // the same numerical tolerance as the adopted-restriction check below and
+        // UTILS.exceeds (not a margin): equality is within the criterion
+        out.status = out.treatment_mSv <= crit * (1 + 1e-12) ? 'Within the applied criterion' : 'Exceeds the applied criterion';
       }
     }
 

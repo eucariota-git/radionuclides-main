@@ -5,8 +5,8 @@ const UTILS = (() => {
   // two different code versions never produce indistinguishable reports
   // (audit 2026-07-16, H-07). APP_BUILD must equal CACHE_VERSION in sw.js —
   // update both together; validate-app.js enforces the match.
-  const APP_VERSION = '1.25.1';
-  const APP_BUILD = 'nm-planner-v79';
+  const APP_VERSION = '1.25.2';
+  const APP_BUILD = 'nm-planner-v80';
   // Author of the application, the data compilation and the Effluent PHITS coefficients
   const APP_AUTHOR = 'José Ramón Sendón del Río';
 
@@ -109,6 +109,21 @@ const UTILS = (() => {
   }
 
   /**
+   * The one rule for a verdict against a limit: is `value` ABOVE `limit`?
+   * Equality counts as «at or below». A value within a relative 1e-12 of the
+   * limit is equality: the same concentration computed through MBq or kBq
+   * differs in the last binary digit (F-18, 0.00009 MBq in 9 g gave
+   * 10.000000000000002 kBq/kg against 10 → «above», and a wait of 5.9e-16 h;
+   * verification of v1.25.1, finding 1). This is a NUMERICAL tolerance — a few
+   * double-precision operations err by ~1e-15 — not a physical or regulatory
+   * margin; the same one as Decay's target state and Caregiver's criterion.
+   */
+  const LIMIT_REL_TOL = 1e-12;
+  function exceeds(value, limit) {
+    return value - limit > LIMIT_REL_TOL * Math.abs(limit);
+  }
+
+  /**
    * Format a value that the user reads against a regulatory threshold (sum of
    * fractions vs 1, % of limit vs 100, clearance ratio vs 1).
    *
@@ -138,8 +153,10 @@ const UTILS = (() => {
     const magnitude = Math.floor(Math.log10(absVal));
     const baseDecimals = Math.max(0, 2 - magnitude);
 
-    // Same side of the threshold as the exact value? (equality is its own side)
-    const side = (v) => (v > threshold) - (v < threshold);
+    // Same side of the threshold as the exact value? (equality is its own side,
+    // and a value within the rounding tolerance of the threshold IS equality:
+    // 10.000000000000002 vs 10 is «10.0», not twelve decimals)
+    const side = (v) => exceeds(v, threshold) - exceeds(threshold, v);
     const trueSide = side(val);
 
     for (let d = baseDecimals; d <= 12; d++) {
@@ -229,6 +246,8 @@ const UTILS = (() => {
     inputValue,
     fmt,
     fmtRatio,
+    LIMIT_REL_TOL,
+    exceeds,
     fmtSig,
     fmtTrace,
     toSci,

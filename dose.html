@@ -1502,7 +1502,8 @@
 
     function pct(val, limit_mSv) {
       const pctVal = (val / 1000 / limit_mSv * 100);
-      const cls = pctVal > 100 ? 'danger' : pctVal > 50 ? 'warning' : 'success';
+      // the one limit rule (UTILS.exceeds): exactly 100 % is not above the limit
+      const cls = UTILS.exceeds(pctVal, 100) ? 'danger' : pctVal > 50 ? 'warning' : 'success';
       // fmtRatio, not fmt: the colour flips at 100% but fmt() rounds 99.99 and
       // 100.04 both to "100.0", so the number could contradict the verdict it
       // sits next to (audit 2026-07-15, finding 7).
